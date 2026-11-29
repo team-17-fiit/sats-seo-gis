@@ -1,4 +1,5 @@
-// Web App Manifest (PWA základ, ADR-0002). Ikony generuje scripts/generate-icons.mjs (T3-03). Service worker a offline balíček prídu v šprinte 4-4Z.
+// Web App Manifest (PWA základ, ADR-0002). Ikony generuje scripts/generate-icons.mjs (T3-03).
+// Service worker a offline stránka: sw/sw.template.js (T4-06), offline cache stránok a dát pribudne v T4-07.
 import type { MetadataRoute } from 'next';
 import { SITE_NAME, withBasePath } from '@/lib/site';
 
