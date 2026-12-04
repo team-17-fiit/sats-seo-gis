@@ -21,7 +21,7 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `source.code` | Zdroj | Licencia | Použitie | Tabuľky | Aktualizácia | Stav |
 |---|---|---|---|---|---|---|
 | `osm` | OpenStreetMap – Geofabrik extrakt SR | ODbL-1.0 | POI, trasy `route=*`, geometria | `staging.osm_poi`, `staging.osm_route` | týždenne | ✅ ingest skript |
-| `naturalearth` | Natural Earth 1:10m admin 0/1 | PD | hranica SR, kraje (rozsah pre validáciu) | `admin_area` | pri zmene | ✅ ingest skript |
+| `naturalearth` | Natural Earth 1:10m admin 0/1 | PD | hranica SR, kraje (rozsah pre validáciu, kraj miesta pre vyhľadávanie v API – T4-16) | `admin_area`, `marts.mart_search` | pri zmene | ✅ ingest skript |
 | `geonames` | GeoNames dump `SK` | CC-BY-4.0 | sídla, georeferencie, vyhľadávanie | `geonames_place` | štvrťročne | ✅ ingest skript |
 | `rurallure_ds1` | rurAllure DS1 – POI pútnických trás | CC-BY-4.0 ✓ | doplnkové POI (pilot B) | `staging.rurallure_ds1` | pri zmene | ✅ import (fixture), licencia overená |
 | `rurallure_ds6` | rurAllure DS6 – GPX/GeoJSON trasy | CC-BY-4.0 ✓ | geometria pútnických trás | `staging.rurallure_ds6` | pri zmene | ✅ import (fixture), licencia overená |

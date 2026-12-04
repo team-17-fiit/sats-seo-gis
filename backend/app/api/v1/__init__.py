@@ -2,9 +2,10 @@
 
 from fastapi import APIRouter
 
-from . import health, paths, pois
+from . import health, paths, pois, regions
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(health.router)
 router.include_router(paths.router)
 router.include_router(pois.router)
+router.include_router(regions.router)

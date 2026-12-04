@@ -25,7 +25,10 @@ flowchart LR
 
 **Prečo web nečaká na API:** stránky sa vygenerujú vopred (pri `npm run build`) ako hotové HTML.
 Vyhľadávač ich tak vidí celé a načítajú sa rýchlo – to je hlavná požiadavka zadania (SEO).
-API pridáva len doplnky, napr. „miesta v okolí“.
+API pridáva len doplnky, napr. „miesta v okolí“ alebo vyhľadávanie miest (T4-16):
+`/api/v1/pois?q=cerveny&category=castle&region=SK-BL` (názov aj bez diakritiky, kategória, kraj) a zoznam krajov
+`/api/v1/regions`. Kraj miesta sa určí z hraníc krajov Natural Earth; miesto tesne za zjednodušenou hranicou
+(do 2 km) dostane najbližší kraj, miesta v zahraničí kraj nemajú. Názvy krajov sú v `data/seed/regions.json`.
 
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.
@@ -49,7 +52,8 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
    a úseky našich trás medzi zastávkami povedie po sieti ciest a chodníkov z OSM (najkratšia cesta, `pipelines/network.py`).
 3. **Wikidata** – `load_wikidata` doplní miestam s Wikidata ID opis SK/EN, obrázok, web a príznak UNESCO;
    `load_commons` k obrázkom doplní autora a licenciu z Wikimedia Commons (`canonical.poi_image`).
-4. **Overenie** – `validate` skontroluje, že je všetko v poriadku.
+4. **Overenie** – `validate` skontroluje, že je všetko v poriadku. Potom `refresh_marts` obnoví `marts.mart_search`
+   (verejné miesta s krajom a textom na vyhľadávanie bez diakritiky), z ktorého číta API.
 5. **Export** – `export_static` zapíše trasy do `app/public/data/paths.json`, odkiaľ ich berie web.
    `export_tiles` zapíše vrstvy `paths` a `pois` z `marts.mart_tiles` do `data/processed/tiles/*.geojsonl` –
    vstup pre tippecanoe (PMTiles z5–z15); len verejný obsah, každý prvok so svojou licenciou.

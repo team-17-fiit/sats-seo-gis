@@ -5,20 +5,18 @@ from __future__ import annotations
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from ..models import PathDetail, PathSummary, Poi, PoiNear, Stop
+from ..models import PathDetail, PathSummary, Poi, PoiNear, Region, Stop
+from .regions import load_regions
 
-_POI_COLUMNS = """
-    p.slug, p.name_sk, p.name_en, p.category, p.tier, p.unesco,
-    ST_Y(p.geom) AS lat, ST_X(p.geom) AS lon, s.code AS source, l.code AS licence,
-    ARRAY(SELECT pa.slug FROM canonical.poi_path pp JOIN canonical.path pa ON pa.id = pp.path_id
-          WHERE pp.poi_id = p.id ORDER BY pa.slug) AS paths
-"""
-_POI_FROM = """
-    FROM canonical.poi p
-    JOIN canonical.source s ON s.id = p.source_id
-    JOIN canonical.licence l ON l.id = p.licence_id
-    WHERE l.public_ok AND p.status IN ('approved', 'published')
-"""
+# Miesta z marts.mart_search (migrácia 012): len verejné schválené miesta, s krajom a textom na vyhľadávanie.
+_POI_COLUMNS = "slug, name_sk, name_en, category, tier, unesco, lat, lon, source, licence, paths, region"
+
+
+def _like(q: str | None) -> str | None:
+    """Časť názvu pre LIKE: %, _ a \\ z dopytu sa berú doslova, nie ako zástupné znaky."""
+    if not q:
+        return None
+    return q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class PostgisPoiRepository:
@@ -61,29 +59,38 @@ class PostgisPoiRepository:
         row["stops"] = [Stop(**s) for s in row["stops"]]
         return PathDetail(**row)
 
-    def list_pois(self, category: str | None, limit: int) -> list[Poi]:
+    def list_pois(self, category: str | None, limit: int, q: str | None = None, region: str | None = None) -> list[Poi]:
+        # q sa porovnáva bez diakritiky (rovnako ako search_text); najprv vlajkové miesta, potom najpodobnejšie
         rows = self._query(
-            f"SELECT {_POI_COLUMNS} {_POI_FROM} AND (%(cat)s::text IS NULL OR p.category = %(cat)s) "
-            "ORDER BY p.tier, p.slug LIMIT %(limit)s",
-            {"cat": category, "limit": limit},
+            f"""WITH n AS (SELECT lower(canonical.f_unaccent(%(q)s)) AS q)
+                SELECT {_POI_COLUMNS} FROM marts.mart_search, n
+                WHERE (%(cat)s::text IS NULL OR category = %(cat)s)
+                  AND (%(region)s::text IS NULL OR region = %(region)s)
+                  AND (n.q IS NULL OR search_text LIKE '%%' || n.q || '%%')
+                ORDER BY tier, CASE WHEN n.q IS NULL THEN 0 ELSE -similarity(search_text, n.q) END, slug
+                LIMIT %(limit)s""",
+            {"cat": category, "region": region, "q": _like(q), "limit": limit},
         )
         return [Poi(**r) for r in rows]
 
     def get_poi(self, slug: str) -> Poi | None:
-        rows = self._query(f"SELECT {_POI_COLUMNS} {_POI_FROM} AND p.slug = %s", (slug,))
+        rows = self._query(f"SELECT {_POI_COLUMNS} FROM marts.mart_search WHERE slug = %s", (slug,))
         return Poi(**rows[0]) if rows else None
 
-    def pois_near(self, lat: float, lon: float, radius_m: float, limit: int) -> list[PoiNear]:
+    def pois_near(
+        self, lat: float, lon: float, radius_m: float, limit: int, category: str | None = None
+    ) -> list[PoiNear]:
+        # kategória sa filtruje v SQL pred LIMIT (inak by blízke miesta inej kategórie zabrali miesto vo výsledku)
         rows = self._query(
-            f"""SELECT {_POI_COLUMNS},
-                       round(ST_Distance(p.geom::geography, pt.g)::numeric, 1)::float AS distance_m
-                FROM (SELECT ST_SetSRID(ST_MakePoint(%(lon)s, %(lat)s), 4326)::geography AS g) pt,
-                     canonical.poi p
-                JOIN canonical.source s ON s.id = p.source_id
-                JOIN canonical.licence l ON l.id = p.licence_id
-                WHERE l.public_ok AND p.status IN ('approved', 'published')
-                  AND ST_DWithin(p.geom::geography, pt.g, %(r)s)
+            f"""SELECT {_POI_COLUMNS}, round(ST_Distance(geog, pt.g)::numeric, 1)::float AS distance_m
+                FROM marts.mart_search,
+                     (SELECT ST_SetSRID(ST_MakePoint(%(lon)s, %(lat)s), 4326)::geography AS g) pt
+                WHERE ST_DWithin(geog, pt.g, %(r)s) AND (%(cat)s::text IS NULL OR category = %(cat)s)
                 ORDER BY distance_m LIMIT %(limit)s""",
-            {"lat": lat, "lon": lon, "r": radius_m, "limit": limit},
+            {"lat": lat, "lon": lon, "r": radius_m, "cat": category, "limit": limit},
         )
         return [PoiNear(**r) for r in rows]
+
+    def list_regions(self) -> list[Region]:
+        # názvy krajov sú pevné kurátorské dáta (data/seed/regions.json), DB drží len hranice
+        return load_regions()

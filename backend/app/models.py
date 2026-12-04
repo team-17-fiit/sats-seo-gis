@@ -48,10 +48,17 @@ class Poi(BaseModel):
     source: str
     licence: str
     paths: list[str] = []
+    region: str | None = Field(None, description="kraj (ISO 3166-2, napr. SK-ZI); mimo SR null")
 
 
 class PoiNear(Poi):
     distance_m: float
+
+
+class Region(BaseModel):
+    code: str = Field(description="ISO 3166-2, napr. SK-ZI")
+    name_sk: str
+    name_en: str
 
 
 class Health(BaseModel):
