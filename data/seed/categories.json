@@ -1,0 +1,42 @@
+{
+  "_meta": {
+    "source": "team_curated",
+    "licence": "CC-BY-4.0",
+    "note": "Názvy kategórií miest SK/EN podľa kódu (canonical.poi.category). Kódy pochádzajú z mapovania OSM tagov (data/osm/flex.lua) a zo seedu trás. Prvých 17 názvov je rovnakých ako na webe (app/src/lib/pois.ts). Číta ich API (/api/v1/categories, T4-16)."
+  },
+  "categories": [
+    {"code": "castle", "name_sk": "hrad", "name_en": "castle"},
+    {"code": "town", "name_sk": "mesto", "name_en": "town"},
+    {"code": "village", "name_sk": "obec", "name_en": "village"},
+    {"code": "church", "name_sk": "kostol", "name_en": "church"},
+    {"code": "monastery", "name_sk": "kláštor", "name_en": "monastery"},
+    {"code": "museum", "name_sk": "múzeum", "name_en": "museum"},
+    {"code": "nature", "name_sk": "príroda", "name_en": "nature site"},
+    {"code": "lake", "name_sk": "jazero", "name_en": "lake"},
+    {"code": "gorge", "name_sk": "tiesňava", "name_en": "gorge"},
+    {"code": "cave", "name_sk": "jaskyňa", "name_en": "cave"},
+    {"code": "spa", "name_sk": "kúpele", "name_en": "spa"},
+    {"code": "winery", "name_sk": "vinárstvo", "name_en": "winery"},
+    {"code": "viewpoint", "name_sk": "vyhliadka", "name_en": "viewpoint"},
+    {"code": "dam", "name_sk": "vodná nádrž", "name_en": "reservoir"},
+    {"code": "port", "name_sk": "prístav", "name_en": "port"},
+    {"code": "trailhead", "name_sk": "východisko trás", "name_en": "trailhead"},
+    {"code": "peak", "name_sk": "vrchol", "name_en": "peak"},
+    {"code": "ruins", "name_sk": "zrúcanina", "name_en": "ruins"},
+    {"code": "manor", "name_sk": "kaštieľ", "name_en": "manor house"},
+    {"code": "monument", "name_sk": "pomník", "name_en": "monument"},
+    {"code": "memorial", "name_sk": "pamätník", "name_en": "memorial"},
+    {"code": "archaeological_site", "name_sk": "archeologická lokalita", "name_en": "archaeological site"},
+    {"code": "fort", "name_sk": "pevnosť", "name_en": "fort"},
+    {"code": "attraction", "name_sk": "atrakcia", "name_en": "attraction"},
+    {"code": "hut", "name_sk": "chata", "name_en": "mountain hut"},
+    {"code": "picnic_site", "name_sk": "miesto na piknik", "name_en": "picnic site"},
+    {"code": "camp_site", "name_sk": "kemp", "name_en": "campsite"},
+    {"code": "zoo", "name_sk": "zoo", "name_en": "zoo"},
+    {"code": "spring", "name_sk": "prameň", "name_en": "spring"},
+    {"code": "waterfall", "name_sk": "vodopád", "name_en": "waterfall"},
+    {"code": "saddle", "name_sk": "sedlo", "name_en": "mountain pass"},
+    {"code": "shelter", "name_sk": "prístrešok", "name_en": "shelter"},
+    {"code": "drinking_water", "name_sk": "pitná voda", "name_en": "drinking water"}
+  ]
+}

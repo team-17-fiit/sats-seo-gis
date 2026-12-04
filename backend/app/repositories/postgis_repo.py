@@ -5,7 +5,8 @@ from __future__ import annotations
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from ..models import PathDetail, PathSummary, Poi, PoiNear, Region, Stop
+from ..models import Category, PathDetail, PathSummary, Poi, PoiNear, Region, Stop
+from .categories import with_names
 from .regions import load_regions
 
 # Miesta z marts.mart_search (migrácia 012): len verejné schválené miesta, s krajom a textom na vyhľadávanie.
@@ -94,3 +95,7 @@ class PostgisPoiRepository:
     def list_regions(self) -> list[Region]:
         # názvy krajov sú pevné kurátorské dáta (data/seed/regions.json), DB drží len hranice
         return load_regions()
+
+    def list_categories(self) -> list[Category]:
+        rows = self._query("SELECT category, count(*) AS n FROM marts.mart_search GROUP BY category")
+        return with_names({r["category"]: r["n"] for r in rows})

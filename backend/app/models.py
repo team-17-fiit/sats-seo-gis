@@ -61,6 +61,13 @@ class Region(BaseModel):
     name_en: str
 
 
+class Category(BaseModel):
+    code: str = Field(description="hodnota pre filter category v /pois, napr. castle")
+    name_sk: str
+    name_en: str
+    count: int = Field(description="počet verejných miest v tejto kategórii")
+
+
 class Health(BaseModel):
     status: str
     version: str

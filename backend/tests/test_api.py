@@ -109,6 +109,34 @@ def test_regions_lists_eight_kraje_with_names(client):
     assert regions["SK-TC"]["name_en"] == "Trenčín Region"
 
 
+def test_categories_have_names_and_counts(client):
+    r = client.get("/api/v1/categories")
+    assert r.status_code == 200
+    cats = {c["code"]: c for c in r.json()}
+    assert sum(c["count"] for c in cats.values()) == 38  # všetky miesta seedu
+    assert cats["castle"]["name_sk"] == "hrad" and cats["castle"]["name_en"] == "castle"
+    counts = [c["count"] for c in r.json()]
+    assert counts == sorted(counts, reverse=True)
+    # každý kód z /categories funguje ako filter v /pois
+    assert len(slugs(client.get("/api/v1/pois", params={"category": "castle"}))) == cats["castle"]["count"]
+
+
+def test_every_category_the_pipeline_can_produce_has_a_name():
+    # kódy z mapovania OSM tagov (flex.lua) a zo seedu musia mať názov v data/seed/categories.json
+    import json
+    import re
+
+    from app.repositories.categories import category_names
+    from pipelines.common import REPO_ROOT
+
+    lua = (REPO_ROOT / "data" / "osm" / "flex.lua").read_text(encoding="utf-8")
+    table = lua.split("local CATEGORY = {", 1)[1].split("\n}", 1)[0]
+    osm = set(re.findall(r"= '([a-z_]+)'", table))
+    seed = json.loads((REPO_ROOT / "data" / "seed" / "paths.json").read_text(encoding="utf-8"))
+    codes = osm | {p["category"] for p in seed["pois"]} | {"attraction"}  # attraction: rurAllure bez kategórie
+    assert codes - set(category_names()) == set()
+
+
 def test_every_place_in_the_seed_has_a_known_region(file_repo):
     codes = {r.code for r in file_repo.list_regions()}
     assert all(p.region in codes for p in file_repo.list_pois(None, 500))

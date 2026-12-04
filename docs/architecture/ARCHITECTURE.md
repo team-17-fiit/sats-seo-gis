@@ -26,9 +26,10 @@ flowchart LR
 **Prečo web nečaká na API:** stránky sa vygenerujú vopred (pri `npm run build`) ako hotové HTML.
 Vyhľadávač ich tak vidí celé a načítajú sa rýchlo – to je hlavná požiadavka zadania (SEO).
 API pridáva len doplnky, napr. „miesta v okolí“ alebo vyhľadávanie miest (T4-16):
-`/api/v1/pois?q=cerveny&category=castle&region=SK-BL` (názov aj bez diakritiky, kategória, kraj) a zoznam krajov
-`/api/v1/regions`. Kraj miesta sa určí z hraníc krajov Natural Earth; miesto tesne za zjednodušenou hranicou
-(do 2 km) dostane najbližší kraj, miesta v zahraničí kraj nemajú. Názvy krajov sú v `data/seed/regions.json`.
+`/api/v1/pois?q=cerveny&category=castle&region=SK-BL` (názov aj bez diakritiky, kategória, kraj) a zoznamy pre
+filtre `/api/v1/regions` (kraje) a `/api/v1/categories` (kategórie s počtom miest). Kraj miesta sa určí z hraníc
+krajov Natural Earth; miesto tesne za zjednodušenou hranicou (do 2 km) dostane najbližší kraj, miesta v zahraničí
+kraj nemajú. Názvy krajov a kategórií SK/EN sú v `data/seed/regions.json` a `data/seed/categories.json`.
 
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.

@@ -89,6 +89,16 @@ def test_every_kraj_in_the_database_has_a_name(repo, db_url):
     assert in_mart <= named
 
 
+def test_every_category_in_the_database_has_a_name(repo, db_url):
+    from app.repositories.categories import category_names
+
+    cats = repo.list_categories()
+    assert {c.code for c in cats} <= set(category_names())
+    with psycopg.connect(db_url) as conn:
+        total = conn.execute("SELECT count(*) FROM marts.mart_search").fetchone()[0]
+    assert sum(c.count for c in cats) == total
+
+
 def test_near_filters_category_before_limit(repo):
     hits = repo.pois_near(48.1439, 17.1077, 20000, 1, category="castle")
     assert len(hits) == 1 and hits[0].category == "castle"

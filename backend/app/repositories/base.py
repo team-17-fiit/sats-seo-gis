@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from ..models import PathDetail, PathSummary, Poi, PoiNear, Region
+from ..models import Category, PathDetail, PathSummary, Poi, PoiNear, Region
 
 
 class PoiRepository(Protocol):
@@ -29,3 +29,7 @@ class PoiRepository(Protocol):
     ) -> list[PoiNear]: ...
 
     def list_regions(self) -> list[Region]: ...
+
+    def list_categories(self) -> list[Category]:
+        """Kategórie, ktoré majú verejné miesta, s počtom miest (najpočetnejšie prvé)."""
+        ...

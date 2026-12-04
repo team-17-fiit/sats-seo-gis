@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import math
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
-from ..models import PathDetail, PathSummary, Poi, PoiNear, Region, Stop
+from ..models import Category, PathDetail, PathSummary, Poi, PoiNear, Region, Stop
+from .categories import with_names
 from .regions import load_regions
 
 SEED = Path(__file__).resolve().parents[3] / "data" / "seed" / "paths.json"
@@ -130,3 +132,6 @@ class FilePoiRepository:
 
     def list_regions(self) -> list[Region]:
         return load_regions()
+
+    def list_categories(self) -> list[Category]:
+        return with_names(Counter(r["category"] for r in self._raw_pois.values()))
