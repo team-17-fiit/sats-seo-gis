@@ -4,12 +4,21 @@ from __future__ import annotations
 
 import json
 import math
+import unicodedata
+from collections import Counter
 from pathlib import Path
 
-from ..models import PathDetail, PathSummary, Poi, PoiNear, Stop
+from ..models import Category, PathDetail, PathSummary, Poi, PoiNear, Region, Stop
+from .categories import with_names
+from .regions import load_regions
 
 SEED = Path(__file__).resolve().parents[3] / "data" / "seed" / "paths.json"
 EARTH_RADIUS_M = 6_371_008.8
+
+
+def fold(text: str) -> str:
+    """Bez diakritiky a malými písmenami – ako lower(f_unaccent()) v marts.mart_search."""
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn").lower()
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -49,6 +58,7 @@ class FilePoiRepository:
             source=self._source,
             licence=self._licence,
             paths=sorted(self._paths_of.get(raw["slug"], [])),
+            region=raw.get("region"),
         )
 
     def _summary(self, p: dict) -> dict:
@@ -95,18 +105,33 @@ class FilePoiRepository:
             stops=stops,
         )
 
-    def list_pois(self, category: str | None, limit: int) -> list[Poi]:
-        pois = [self._poi(r) for r in self._raw_pois.values() if category in (None, r["category"])]
+    def list_pois(self, category: str | None, limit: int, q: str | None = None, region: str | None = None) -> list[Poi]:
+        needle = fold(q) if q else None
+        pois = [
+            self._poi(r)
+            for r in self._raw_pois.values()
+            if category in (None, r["category"])
+            and region in (None, r.get("region"))
+            and (needle is None or needle in fold(f"{r['name_sk']} {r.get('name_en') or ''}"))
+        ]
         return sorted(pois, key=lambda p: p.slug)[:limit]
 
     def get_poi(self, slug: str) -> Poi | None:
         raw = self._raw_pois.get(slug)
         return self._poi(raw) if raw else None
 
-    def pois_near(self, lat: float, lon: float, radius_m: float, limit: int) -> list[PoiNear]:
+    def pois_near(
+        self, lat: float, lon: float, radius_m: float, limit: int, category: str | None = None
+    ) -> list[PoiNear]:
         hits = []
         for raw in self._raw_pois.values():
             d = haversine_m(lat, lon, raw["lat"], raw["lon"])
-            if d <= radius_m:
+            if d <= radius_m and category in (None, raw["category"]):
                 hits.append(PoiNear(**self._poi(raw).model_dump(), distance_m=round(d, 1)))
         return sorted(hits, key=lambda p: p.distance_m)[:limit]
+
+    def list_regions(self) -> list[Region]:
+        return load_regions()
+
+    def list_categories(self) -> list[Category]:
+        return with_names(Counter(r["category"] for r in self._raw_pois.values()))
