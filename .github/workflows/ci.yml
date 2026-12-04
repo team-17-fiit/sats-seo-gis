@@ -11,6 +11,7 @@
 #                                   budgetov LCP/CLS/JS (T3-14)
 #             5) lighthouse         Lighthouse CI desktop + mobil s budgetmi (T3-14), paralelne s 4
 #                                   (4 a 5 bezia az ked prejdu 1 a 2 - setri minuty)
+#             6) tiles              PMTiles zo snapshotu DB (T4-05): SHA256, licencie, velkost
 # Ak nieco zlyha, PR sa nema mergovat (nastav v GitHub: Settings > Branches).
 # Tazke testy (Firefox, WebKit, mobilny Playwright profil) su zamerne mimo:
 # bezia rucne v heavy-gis.yml, aby rychle iteracie neboli pomale.
@@ -105,6 +106,48 @@ jobs:
       - name: Integracne testy PostGIS repozitara
         working-directory: backend
         run: pytest -q -m db
+
+  # Dlaždice zo snapshotu DB (T4-05): overí SHA256 a licencie snapshotu a že z neho tippecanoe zostaví
+  # PMTiles v rozpočte veľkosti (kap. 5.1.3: archív ~38 MB) – rovnaké kroky ako v deploy.yml.
+  tiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: tippecanoe z cache
+        id: tippecanoe
+        uses: actions/cache@v4
+        with:
+          path: ~/tippecanoe
+          key: tippecanoe-2.79.0-${{ runner.os }}
+      - name: Zostaviť tippecanoe
+        if: steps.tippecanoe.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev zlib1g-dev
+          git clone --depth 1 --branch 2.79.0 https://github.com/felt/tippecanoe.git
+          make -C tippecanoe -j"$(nproc)" tippecanoe
+          mkdir -p ~/tippecanoe && cp tippecanoe/tippecanoe ~/tippecanoe/
+      - name: Dlaždice zo snapshotu
+        working-directory: backend
+        run: |
+          export TIPPECANOE="$HOME/tippecanoe/tippecanoe"
+          python -m pipelines.export_tiles --from-snapshot
+          python -m pipelines.build_tiles
+          size=$(stat -c %s ../data/processed/tiles/sats.pmtiles)
+          echo "sats.pmtiles: $((size / 1024)) kB" >> "$GITHUB_STEP_SUMMARY"
+          test "$size" -le $((40 * 1024 * 1024)) || { echo "::error::sats.pmtiles má viac ako 40 MB"; exit 1; }
+      # na lokálny náhľad pred mergom: app/public/tiles/sats.pmtiles + NEXT_PUBLIC_TILES=1 npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sats-pmtiles
+          path: |
+            data/processed/tiles/sats.pmtiles
+            data/snapshot/tiles/manifest.json
+          retention-days: 7
 
   quality-gate:
     needs: [ app-lint-unit, backend-lint-unit ]

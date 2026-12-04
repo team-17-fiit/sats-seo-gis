@@ -95,6 +95,8 @@ jobs:
           python -m pipelines.build_tiles
           mkdir -p ../app/public/tiles
           cp ../data/processed/tiles/sats.pmtiles ../app/public/tiles/
+          # manifest snapshotu (dátum, SHA256, licencie) ide verejne vedľa dlaždíc – kontrolný súčet dát nasadenia
+          cp ../data/snapshot/tiles/manifest.json ../app/public/tiles/
           echo "NEXT_PUBLIC_TILES=1" >> "$GITHUB_ENV"
 
       - name: Build (statický export)
