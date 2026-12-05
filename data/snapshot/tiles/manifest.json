@@ -1,0 +1,30 @@
+{
+  "created": "2026-12-04",
+  "layers": {
+    "paths": {
+      "features": 53,
+      "file": "paths.geojsonl.gz",
+      "sha256": "c8661f10610b182d17373d216128bb08e1be1e22e6baada9078ec0ee3ac1a4ca"
+    },
+    "pois": {
+      "features": 30166,
+      "file": "pois.geojsonl.gz",
+      "sha256": "6670e6b67ea90af69b1b3836b0286cc5e1c82553765bd420516e03f797399d11"
+    }
+  },
+  "licences": {
+    "CC-BY-4.0": {
+      "attribution": null,
+      "features": 38,
+      "name": "Creative Commons Attribution 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "ODbL-1.0": {
+      "attribution": "© OpenStreetMap contributors",
+      "features": 30181,
+      "name": "Open Database License 1.0",
+      "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+    }
+  },
+  "source": "marts.mart_tiles"
+}
