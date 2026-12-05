@@ -57,13 +57,18 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
    (verejné miesta s krajom a textom na vyhľadávanie bez diakritiky), z ktorého číta API.
 5. **Export** – `export_static` zapíše trasy do `app/public/data/paths.json`, odkiaľ ich berie web.
    `export_tiles` zapíše vrstvy `paths` a `pois` z `marts.mart_tiles` do `data/processed/tiles/*.geojsonl` –
-   vstup pre tippecanoe (PMTiles z5–z15); len verejný obsah, každý prvok so svojou licenciou.
+   vstup pre tippecanoe (PMTiles z5–z15); len verejný obsah (všetky schválené miesta), každý prvok so svojou licenciou.
+   `make export` (`export_tiles --snapshot`) z nich zapíše aj **snapshot** do `data/snapshot/tiles/` (v gite):
+   vrstvy `.geojsonl.gz` a `manifest.json` s dátumom, SHA256, počtom prvkov a licenciami. Licencia mimo
+   ODbL / CC BY / CC0 / PD export zastaví (licenčný register, pravidlá 1–2). Rovnaké dáta dajú rovnaké súbory.
 6. **Dlaždice** – `build_tiles` (`make tiles`) z nich cez tippecanoe vyrobí `data/processed/tiles/sats.pmtiles`
-   s vrstvami `paths` a `pois`; atribúcia v dlaždiciach vymenúva licencie prvkov. tippecanoe nie je pre Windows,
-   v Git Bash ho spusti cez WSL.
-   Pri nasadení (workflow Deploy) sa dlaždice vyrobia bez DB z exportu webu (`export_tiles --from-static`)
-   a uložia do `app/public/tiles/sats.pmtiles`; mapa na úvodnej stránke z nich kreslí trasy a miesta (T3-09).
-   Podkladová mapa je zatiaľ z OpenFreeMap. Lokálne a v CI súbor nie je a mapa kreslí len vrstvy z JSON.
+   s vrstvami `paths` a `pois`; atribúcia v dlaždiciach (© OpenStreetMap contributors pri ODbL prvkoch,
+   SATS-SEO-GIS pri CC BY) sa zobrazí v pätičke mapy. tippecanoe nie je pre Windows, v Git Bash ho spusti cez WSL.
+   Nasadenie (workflow Deploy) nemá DB: zo snapshotu po overení SHA256 (`export_tiles --from-snapshot`) vyrobí
+   `app/public/tiles/sats.pmtiles` a vedľa neho zverejní `manifest.json` (kontrolný súčet dát nasadenia).
+   To isté overuje CI job `tiles` pri každom PR (aj veľkosť archívu do 40 MB). Mapa na úvodnej stránke z dlaždíc
+   kreslí trasy a miesta (T3-09). Podkladová mapa je zatiaľ z OpenFreeMap. Lokálne súbor nie je a mapa kreslí
+   len vrstvy z JSON.
 
 ## Spustenie s databázou (Git Bash, voliteľné)
 

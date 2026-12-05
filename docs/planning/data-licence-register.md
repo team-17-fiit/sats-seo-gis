@@ -33,6 +33,12 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `team_curated` | Kurátorské dáta tímu (`data/seed/paths.json`, `peaks.geojson`) | CC-BY-4.0 | 7 trás, zastávky, vrcholy | `path`, `poi`, `poi_path` | priebežne | ✅ seed |
 | `openfreemap` | OpenFreeMap štýl „liberty“ (dlaždice z OSM) | ODbL-1.0 | podkladová mapa do 3-3Z | – (runtime) | – | ✅ dočasné |
 
+## Odvodené exporty
+
+| Export | Obsah | Licencia | Atribúcia | Kde |
+|---|---|---|---|---|
+| `sats.pmtiles` | vrstvy `paths` (úseky trás po sieti OSM) a `pois` (všetky schválené miesta) z `marts.mart_tiles` | **ODbL-1.0** (odvodené z OSM, share-alike), kurátorské miesta tímu CC-BY-4.0 | „© OpenStreetMap contributors“ · „SATS-SEO-GIS (CC BY 4.0)“ v metadátach dlaždíc → pätička mapy | snapshot `data/snapshot/tiles/` (manifest s licenciami a SHA256), web `/tiles/` (T4-04, T4-05) |
+
 ✓ = licencia overená na Zenodo zázname 2026-11-04 (T1-17): DS1 aj DS6 sú v zázname
 [10.5281/zenodo.7611876](https://doi.org/10.5281/zenodo.7611876) (v2.0) pod **CC BY 4.0**; DOI, autori a text
 atribúcie sú v [`data/SOURCES.md`](../../data/SOURCES.md). Riadky z DS1/DS6 ostávajú v `staging` (status
@@ -51,3 +57,4 @@ atribúcie sú v [`data/SOURCES.md`](../../data/SOURCES.md). Riadky z DS1/DS6 os
 | 2026-10-30 | založenie registra, 9 zdrojov, 5 licencií | tím |
 | 2026-11-04 | `wikidata` importovaná (S2-3); `sopsr` a `pusr` (obe CC-BY-4.0) pridané (T2-08) | Leon Rado |
 | 2026-11-17 | `wikimedia_commons`: autor a licencia každého obrázka POI (T3-12) | Leon Rado |
+| 2026-12-04 | odvodený export `sats.pmtiles` zo snapshotu DB, licenčná brána a atribúcia v dlaždiciach (T4-04, T4-05) | Leon Rado |

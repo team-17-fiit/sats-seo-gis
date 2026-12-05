@@ -19,12 +19,18 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .export_tiles import LAYERS, OUT_DIR
+from .export_tiles import LAYERS, OUT_DIR, TILE_LICENCES
 
 OUTPUT = OUT_DIR / "sats.pmtiles"
 MIN_ZOOM, MAX_ZOOM = 5, 15
 NAME = "SATS-SEO-GIS"
 DESCRIPTION = "Tematické trasy a miesta na Slovensku (vrstvy paths, pois)"
+# Atribúcia podľa licencií prvkov (licenčný register, pravidlo 3: atribúcia v pätičke mapy). MapLibre ju zobrazí
+# z metadát PMTiles ako HTML. CC BY prvky v dlaždiciach sú kurátorské dáta tímu (seed); CC0 a PD atribúciu nevyžadujú.
+ATTRIBUTION = {
+    "ODbL-1.0": '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+    "CC-BY-4.0": f'{NAME} (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)',
+}
 
 
 def licences(inputs: list[Path]) -> list[str]:
@@ -39,8 +45,11 @@ def licences(inputs: list[Path]) -> list[str]:
 
 
 def attribution(codes: list[str]) -> str:
-    text = "© OpenStreetMap contributors"
-    return f"{text} · {NAME} ({', '.join(codes)})" if codes else text
+    """OSM sa uvádza len pri ODbL prvkoch, tím pri CC BY; licencia mimo registra dlaždíc je chyba."""
+    forbidden = sorted(set(codes) - TILE_LICENCES)
+    if forbidden:
+        raise ValueError(f"licencie mimo registra pre dlaždice: {forbidden}")
+    return " · ".join(text for code, text in ATTRIBUTION.items() if code in codes)
 
 
 def build_command(binary: str, inputs: list[Path], output: Path, codes: list[str]) -> list[str]:
@@ -80,7 +89,11 @@ def main() -> None:
         sys.exit("tippecanoe nie je nainštalované: https://github.com/felt/tippecanoe#installation (alebo TIPPECANOE=)")
 
     codes = licences(inputs)
-    subprocess.run(build_command(binary, inputs, OUTPUT, codes), check=True)
+    try:
+        cmd = build_command(binary, inputs, OUTPUT, codes)
+    except ValueError as e:
+        sys.exit(f"Dlaždice: {e}")
+    subprocess.run(cmd, check=True)
     print(f"Dlaždice: {OUTPUT} ({OUTPUT.stat().st_size / 1024:.0f} kB, z{MIN_ZOOM}–z{MAX_ZOOM}, licencie {codes})")
 
 

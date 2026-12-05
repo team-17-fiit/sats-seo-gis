@@ -45,7 +45,7 @@ data: migrate ## celá pipeline nad skutočnými dátami (po `make fetch`)
 	cd $(BACKEND) && $(PY) -m pipelines.validate
 	cd $(BACKEND) && $(PY) -m pipelines.refresh_marts
 	cd $(BACKEND) && $(PY) -m pipelines.export_static
-	cd $(BACKEND) && $(PY) -m pipelines.export_tiles
+	cd $(BACKEND) && $(PY) -m pipelines.export_tiles --snapshot
 
 data-fixtures: migrate ## celá pipeline nad malými vzorkami (sekundy, aj v CI)
 	cd $(BACKEND) && $(PY) -m pipelines.load_natural_earth --fixture
@@ -61,9 +61,9 @@ data-fixtures: migrate ## celá pipeline nad malými vzorkami (sekundy, aj v CI)
 	cd $(BACKEND) && $(PY) -m pipelines.validate
 	cd $(BACKEND) && $(PY) -m pipelines.refresh_marts
 
-export: ## zapíše app/public/data/*.json a vrstvy pre dlaždice (data/processed/tiles/) z DB
+export: ## zapíše app/public/data/*.json a vrstvy pre dlaždice z DB (+ snapshot data/snapshot/tiles/ pre nasadenie)
 	cd $(BACKEND) && $(PY) -m pipelines.export_static
-	cd $(BACKEND) && $(PY) -m pipelines.export_tiles
+	cd $(BACKEND) && $(PY) -m pipelines.export_tiles --snapshot
 
 tiles: ## vektorové dlaždice data/processed/tiles/sats.pmtiles z exportovaných vrstiev (vyžaduje tippecanoe)
 	cd $(BACKEND) && $(PY) -m pipelines.build_tiles
