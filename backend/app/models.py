@@ -48,10 +48,24 @@ class Poi(BaseModel):
     source: str
     licence: str
     paths: list[str] = []
+    region: str | None = Field(None, description="kraj (ISO 3166-2, napr. SK-ZI); mimo SR null")
 
 
 class PoiNear(Poi):
     distance_m: float
+
+
+class Region(BaseModel):
+    code: str = Field(description="ISO 3166-2, napr. SK-ZI")
+    name_sk: str
+    name_en: str
+
+
+class Category(BaseModel):
+    code: str = Field(description="hodnota pre filter category v /pois, napr. castle")
+    name_sk: str
+    name_en: str
+    count: int = Field(description="počet verejných miest v tejto kategórii")
 
 
 class Health(BaseModel):
