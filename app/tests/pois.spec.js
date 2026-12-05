@@ -38,6 +38,15 @@ test.describe('bez JavaScriptu (pohľad crawlera)', () => {
     }
   });
 
+  test('pri obohatených údajoch je ich zdroj (Wikidata, ŠOP SR, PÚSR, OpenStreetMap)', async ({ page }) => {
+    await page.goto('/miesta/oravsky-hrad/');
+    const sourceOf = (label) => page.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]').locator('.field-source');
+    await expect(sourceOf('Chránené územie')).toContainText('ŠOP SR (CC BY 4.0)');
+    await expect(sourceOf('Pamiatkové územie')).toContainText('Pamiatkový úrad SR (CC BY 4.0)');
+    await expect(sourceOf('Otváracie hodiny')).toContainText('OpenStreetMap contributors (ODbL)');
+    await expect(page.locator('main > p .field-source')).toContainText('Wikidata (CC0)');
+  });
+
   test('sitemap obsahuje miesta', async ({ request }) => {
     const xml = await (await request.get('/sitemap.xml')).text();
     expect(xml).toContain('/miesta/devin/');
