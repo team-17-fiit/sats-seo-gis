@@ -14,12 +14,23 @@ import { breadcrumbJsonLd, placeCrumbs } from '@/lib/breadcrumbs';
 import { getPath, trailName } from '@/lib/paths';
 import { categoryLabel, getPoi, poiDescription, poiImage, poiJsonLd, poiName, poiToGeoJSON, type Poi } from '@/lib/pois';
 import { SITE_URL } from '@/lib/site';
+import { SOURCES, type SourceCode } from '@/lib/sources';
 
 function pathsOf(p: Poi, locale: Locale) {
   return p.paths.flatMap((slug) => {
     const path = getPath(slug);
     return path ? [{ slug: path.slug, name_sk: trailName(path, locale), colour: path.colour }] : [];
   });
+}
+
+/** Zdroj údaja pod poľom, napr. „Zdroj: ŠOP SR (CC BY 4.0)“. */
+function FieldSource({ code, locale }: { code: SourceCode; locale: Locale }) {
+  const s = SOURCES[code];
+  return (
+    <span className="field-source">
+      {T[locale].source}: <a href={s.url} rel="noopener noreferrer">{s.name[locale]}</a> ({s.licence})
+    </span>
+  );
 }
 
 export function placeMetadata(locale: Locale, slug: string): Metadata {
@@ -48,6 +59,9 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
   const mainTrail = paths[0] && { slug: paths[0].slug, name: paths[0].name_sk };
   const crumbs = placeCrumbs(locale, { slug: p.slug, name }, mainTrail);
   const image = poiImage(p);
+  // opis prišiel z Wikidata (seed opisy nemá); veta poskladaná len z faktov zdroj nepotrebuje.
+  // Odkaz na samotnú položku Wikidata je dole na stránke.
+  const wikidataDescription = Boolean((locale === 'en' ? p.description_en : p.description_sk) && p.wikidata_id);
 
   return (
     <>
@@ -90,7 +104,10 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
           </figure>
         )}
 
-        <p>{poiDescription(p, paths.map((x) => x.name_sk), locale)}</p>
+        <p>
+          {poiDescription(p, paths.map((x) => x.name_sk), locale)}
+          {wikidataDescription && <FieldSource code="wikidata" locale={locale} />}
+        </p>
 
         <dl className="facts">
           <dt>{t.type}</dt>
@@ -98,10 +115,18 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
             {categoryLabel(p.category, locale)}
             {p.unesco && <span className="badge" title={t.unescoTitle}>UNESCO</span>}
           </dd>
-          {p.elevation_m != null && (<><dt>{t.elevation}</dt><dd>{t.elevationValue(p.elevation_m)}</dd></>)}
-          {p.protected_area && (<><dt>{t.protectedArea}</dt><dd>{p.protected_area}</dd></>)}
-          {p.heritage_area && (<><dt>{t.heritageArea}</dt><dd>{p.heritage_area}</dd></>)}
-          {p.opening_hours && (<><dt>{t.openingHours}</dt><dd>{p.opening_hours}</dd></>)}
+          {p.elevation_m != null && (
+            <><dt>{t.elevation}</dt><dd>{t.elevationValue(p.elevation_m)}<FieldSource code="osm" locale={locale} /></dd></>
+          )}
+          {p.protected_area && (
+            <><dt>{t.protectedArea}</dt><dd>{p.protected_area}<FieldSource code="sopsr" locale={locale} /></dd></>
+          )}
+          {p.heritage_area && (
+            <><dt>{t.heritageArea}</dt><dd>{p.heritage_area}<FieldSource code="pusr" locale={locale} /></dd></>
+          )}
+          {p.opening_hours && (
+            <><dt>{t.openingHours}</dt><dd>{p.opening_hours}<FieldSource code="osm" locale={locale} /></dd></>
+          )}
           <dt>{t.coordinates}</dt>
           <dd>{p.lat.toFixed(4)} °N, {p.lon.toFixed(4)} °E {t.approx}</dd>
         </dl>
