@@ -95,7 +95,8 @@ function fakeCaches(initial = {}) {
     const c = store.get(name);
     return {
       addAll: async (reqs) => reqs.forEach((r) => c.set(keyOf(r), new Response(`cached ${keyOf(r)}`))),
-      put: async (req, res) => void c.set(keyOf(req), res),
+      // ako v prehliadači: put existujúceho kľúča ho presunie na koniec (najnovší)
+      put: async (req, res) => { c.delete(keyOf(req)); c.set(keyOf(req), res); },
       match: async (req) => c.get(keyOf(req))?.clone(),
       keys: async () => [...c.keys()].map((url) => ({ url })),
       delete: async (req) => c.delete(keyOf(req)),
@@ -118,7 +119,7 @@ function fakeCaches(initial = {}) {
 }
 
 /** Spustí vygenerovaný sw.js v izolovanom kontexte a vráti jeho poslucháčov udalostí. */
-function loadSw({ basePath = '', cachesInit = {}, network } = {}) {
+function loadSw({ basePath = '', cachesInit = {}, network, openWindows = [] } = {}) {
   const code = renderServiceWorker(template, {
     version: 'test',
     basePath,
@@ -129,11 +130,14 @@ function loadSw({ basePath = '', cachesInit = {}, network } = {}) {
     location: new URL(`${ORIGIN}${basePath}/sw.js`),
     addEventListener: (type, fn) => { listeners[type] = fn; },
     registration: { navigationPreload: { enable: vi.fn(async () => {}) } },
-    clients: { claim: vi.fn(async () => {}) },
+    clients: { claim: vi.fn(async () => {}), matchAll: vi.fn(async () => openWindows.map((url) => ({ url: new URL(url, ORIGIN).href }))) },
     skipWaiting: vi.fn(async () => {}),
   };
   const caches = fakeCaches(cachesInit);
-  const fetch = vi.fn(network ?? (async (req) => new Response(`network ${req.url}`, { status: 200 })));
+  // SW volá fetch(Request) aj fetch('/relatívna/adresa') – test vždy dostane objekt s absolútnym url
+  const fetch = vi.fn(async (req) => (network ?? (async (r) => new Response(`network ${r.url}`, { status: 200 })))(
+    typeof req === 'string' ? { url: new URL(req, ORIGIN).href } : req,
+  ));
   class Request {
     constructor(url, init = {}) {
       this.url = new URL(url, ORIGIN).href;
@@ -175,10 +179,11 @@ describe('sw.js – inštalácia a aktivácia', () => {
     expect(sw.self.skipWaiting).toHaveBeenCalled();
   });
 
-  it('activate zmaže naše staré cache, nechá dlaždice (T4-08) a cudzie cache, zapne navigation preload', async () => {
-    const sw = loadSw({ cachesInit: { 'sats-shell-old': [], 'sats-shell-test': [], 'sats-static': [], 'sats-tiles-v1': [], 'iny-web': [] } });
+  it('activate zmaže naše staré cache, nechá uložené stránky a dáta, dlaždice (T4-08) a cudzie cache, zapne navigation preload', async () => {
+    const keep = ['iny-web', 'sats-data', 'sats-pages', 'sats-shell-test', 'sats-static', 'sats-tiles-v1'];
+    const sw = loadSw({ cachesInit: Object.fromEntries(['sats-shell-old', ...keep].map((n) => [n, []])) });
     await lifecycle(sw, 'activate');
-    expect([...sw.caches.store.keys()].sort()).toEqual(['iny-web', 'sats-shell-test', 'sats-static', 'sats-tiles-v1']);
+    expect([...sw.caches.store.keys()].sort()).toEqual(keep);
     expect(sw.self.registration.navigationPreload.enable).toHaveBeenCalled();
     expect(sw.self.clients.claim).toHaveBeenCalled();
   });
@@ -200,7 +205,8 @@ describe('sw.js – čo SW spracúva a čo nechá prehliadaču', () => {
     ['iná doména (OpenFreeMap)', 'https://tiles.openfreemap.org/styles/liberty', {}],
     ['POST', '/api/v1/x', { method: 'POST' }],
     ['iná požiadavka s Range', '/video.mp4', { headers: { range: 'bytes=0-' } }],
-    ['dáta JSON (cache pridá T4-07)', '/data/paths.json', {}],
+    ['JSON mimo /geo/ (pri builde, nie za behu)', '/data/paths.json', {}],
+    ['RSC dáta stránky cez fetch', '/trasy/index.txt?_rsc=abc', {}],
   ])('%s -> nespracuje', (_name, url, opts) => {
     const sw = loadSw();
     const e = fetchEvent(url, opts);
@@ -271,6 +277,145 @@ describe('sw.js – stránky (navigácia)', () => {
     const e = fetchEvent('/trasy/cesta-marie/', { mode: 'navigate' });
     sw.listeners.fetch(e);
     expect(await (await e.settled()).text()).toBe(`cached ${ORIGIN}/offline/`);
+  });
+});
+
+const html = (body = 'stránka', init = {}) =>
+  new Response(body, { status: 200, ...init, headers: { 'content-type': 'text/html; charset=utf-8', ...init.headers } });
+const offlineNetwork = async () => { throw new TypeError('Failed to fetch'); };
+
+describe('sw.js – navštívené stránky (T4-07)', () => {
+  it('online: stránku vráti zo siete a uloží kópiu (bez query)', async () => {
+    const sw = loadSw({ network: async () => html('trasa online') });
+    const e = fetchEvent('/trasy/cesta-marie/?utm_source=x', { mode: 'navigate' });
+    sw.listeners.fetch(e);
+    expect(await (await e.settled()).text()).toBe('trasa online');
+    const saved = sw.caches.store.get('sats-pages');
+    expect([...saved.keys()]).toEqual([`${ORIGIN}/trasy/cesta-marie/`]);
+  });
+
+  it('uloží aj odpoveď z navigation preload', async () => {
+    const sw = loadSw();
+    const e = fetchEvent('/trasy/', { mode: 'navigate', preload: html('preload') });
+    sw.listeners.fetch(e);
+    await e.settled();
+    expect(sw.caches.store.get('sats-pages').has(`${ORIGIN}/trasy/`)).toBe(true);
+  });
+
+  it.each([
+    ['404', async () => html('nenájdené', { status: 404 })],
+    ['iný typ ako HTML', async () => new Response('{}', { headers: { 'content-type': 'application/json' } })],
+    ['presmerovanie', async () => Object.defineProperty(html('x'), 'redirected', { value: true })],
+  ])('neuloží: %s', async (_name, network) => {
+    const sw = loadSw({ network });
+    const e = fetchEvent('/trasy/x/', { mode: 'navigate' });
+    sw.listeners.fetch(e);
+    await e.settled();
+    expect(sw.caches.store.get('sats-pages')?.size ?? 0).toBe(0);
+  });
+
+  it('s uloženou stránkou uloží aj jej CSS/JS z _next/static (bez nomodule a už uložených)', async () => {
+    const page = `<html><head><link rel="stylesheet" href="/_next/static/css/a.css"/>
+<script src="/_next/static/chunks/app/(sk)/trasy/%5Bslug%5D/page-1.js" async=""></script>
+<script src="/_next/static/chunks/polyfills-9.js" noModule=""></script><link rel="icon" href="/icon.svg"/></head></html>`;
+    const sw = loadSw({
+      network: async (req) => (req.url.endsWith('/trasy/x/') ? html(page) : new Response('asset')),
+      cachesInit: { 'sats-static': [[`${ORIGIN}/_next/static/css/a.css`, new Response('css')]] },
+    });
+    const e = fetchEvent('/trasy/x/', { mode: 'navigate' });
+    sw.listeners.fetch(e);
+    await e.settled();
+    expect([...sw.caches.store.get('sats-static').keys()]).toEqual([
+      `${ORIGIN}/_next/static/css/a.css`,
+      `${ORIGIN}/_next/static/chunks/app/(sk)/trasy/%5Bslug%5D/page-1.js`,
+    ]);
+    expect(sw.fetch).toHaveBeenCalledTimes(2); // stránka + chýbajúci JS, nie CSS ani polyfilly
+  });
+
+  it('neuloží samotnú offline stránku (tá je v precache)', async () => {
+    const sw = loadSw({ network: async () => html('offline') });
+    const e = fetchEvent('/offline/', { mode: 'navigate' });
+    sw.listeners.fetch(e);
+    await e.settled();
+    expect(sw.caches.store.get('sats-pages')?.size ?? 0).toBe(0);
+  });
+
+  it('bez siete: navštívená stránka z cache, nenavštívená -> offline stránka', async () => {
+    const sw = loadSw({
+      network: offlineNetwork,
+      cachesInit: { 'sats-pages': [[`${ORIGIN}/trasy/cesta-marie/`, html('uložená trasa')]] },
+    });
+    await lifecycle(sw, 'install');
+    const visited = fetchEvent('/trasy/cesta-marie/', { mode: 'navigate' });
+    const other = fetchEvent('/trasy/hlavna-os/', { mode: 'navigate' });
+    sw.listeners.fetch(visited);
+    sw.listeners.fetch(other);
+    expect(await (await visited.settled()).text()).toBe('uložená trasa');
+    expect(await (await other.settled()).text()).toBe(`cached ${ORIGIN}/offline/`);
+  });
+
+  it('najviac 60 stránok; znovu otvorená stránka sa posunie medzi najnovšie', async () => {
+    const pages = Array.from({ length: 60 }, (_, i) => [`${ORIGIN}/p/${i}/`, html(String(i))]);
+    const sw = loadSw({ network: async () => html('nová'), cachesInit: { 'sats-pages': pages } });
+    for (const url of ['/p/0/', '/p/new/']) {
+      const e = fetchEvent(url, { mode: 'navigate' });
+      sw.listeners.fetch(e);
+      await e.settled();
+    }
+    const keys = [...sw.caches.store.get('sats-pages').keys()];
+    expect(keys).toHaveLength(60);
+    expect(keys).toContain(`${ORIGIN}/p/0/`); // otvorená znova -> ostala
+    expect(keys).not.toContain(`${ORIGIN}/p/1/`); // najstaršia -> zmazaná
+    expect(keys.at(-1)).toBe(`${ORIGIN}/p/new/`);
+  });
+});
+
+describe('sw.js – stránka, na ktorej sa SW zaregistroval (T4-07)', () => {
+  it('po aktivácii uloží otvorené stránky webu, ktoré ešte nemá (nie cudzie ani už uložené)', async () => {
+    const sw = loadSw({
+      network: async () => html('vstupná trasa'),
+      openWindows: ['/trasy/cesta-marie/?from=google', '/trasy/', 'https://iny-web.sk/'],
+      cachesInit: { 'sats-pages': [[`${ORIGIN}/trasy/`, html('už uložená')]] },
+    });
+    await lifecycle(sw, 'activate');
+    expect(sw.fetch).toHaveBeenCalledTimes(1);
+    expect(await sw.caches.store.get('sats-pages').get(`${ORIGIN}/trasy/cesta-marie/`).text()).toBe('vstupná trasa');
+  });
+
+  it('bez siete aktivácia nezlyhá', async () => {
+    const sw = loadSw({ network: offlineNetwork, openWindows: ['/trasy/'] });
+    await expect(lifecycle(sw, 'activate')).resolves.toBeUndefined();
+  });
+});
+
+describe('sw.js – dáta JSON /geo/ (T4-07)', () => {
+  const GEO = '/geo/trasy/cesta-marie.json';
+
+  it('online: zo siete a uloží; bez siete z uloženej kópie', async () => {
+    let online = true;
+    const sw = loadSw({ network: async () => { if (!online) throw new TypeError('Failed to fetch'); return new Response('{"type":"Feature"}'); } });
+    const first = fetchEvent(GEO);
+    sw.listeners.fetch(first);
+    expect(await (await first.settled()).text()).toBe('{"type":"Feature"}');
+    online = false;
+    const second = fetchEvent(GEO);
+    sw.listeners.fetch(second);
+    expect(await (await second.settled()).text()).toBe('{"type":"Feature"}');
+  });
+
+  it('bez siete a bez kópie: rovnaká chyba ako bez SW (mapa ukáže svoju chybu)', async () => {
+    const sw = loadSw({ network: offlineNetwork });
+    const e = fetchEvent(GEO);
+    sw.listeners.fetch(e);
+    await expect(e.settled()).rejects.toThrow('Failed to fetch');
+  });
+
+  it('chybu servera (404) vráti, ale neuloží', async () => {
+    const sw = loadSw({ network: async () => new Response('x', { status: 404 }) });
+    const e = fetchEvent(GEO);
+    sw.listeners.fetch(e);
+    expect((await e.settled()).status).toBe(404);
+    expect(sw.caches.store.get('sats-data')?.size ?? 0).toBe(0);
   });
 });
 
