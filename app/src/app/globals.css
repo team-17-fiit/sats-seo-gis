@@ -115,3 +115,18 @@ main:focus{outline:none}
 .filters label{display:grid;gap:var(--space-1);font-weight:600}
 .filters select{font:inherit;padding:.4rem .6rem;min-width:12rem;color:inherit;background:var(--color-surface);border:1px solid var(--color-line)}
 .filters ul{margin:var(--space-2) 0 0;padding-left:1.2rem}
+/* Plánovač itinerára (T4-18) */
+.itinerary .filters-row{align-items:end;margin-bottom:var(--space-3)}
+.itinerary-btn{font:inherit;font-weight:600;min-height:2.5rem;padding:0 1rem;border:1px solid var(--color-line);border-radius:999px;background:var(--color-surface);color:var(--color-ink);cursor:pointer}
+.itinerary-btn.small{min-height:2.25rem;padding:0 .75rem;font-size:var(--text-sm)}
+.itinerary-btn:disabled,.itinerary-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.itinerary-btn:focus-visible,.itinerary select:focus-visible,#itinerary-heading:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}
+.itinerary-list h2{margin:var(--space-4) 0 var(--space-2);font-size:var(--text-lg)}
+.itinerary-status{margin:0 0 var(--space-2);min-height:1.5em;font-weight:600}
+.itinerary-summary{margin:0 0 var(--space-2)}
+.itinerary-stops{margin:0;padding-left:1.6rem}
+.itinerary-stops li{padding:var(--space-2) 0;border-bottom:1px solid var(--color-line)}
+.itinerary-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.itinerary-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.itinerary-share{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-3);margin-top:var(--space-3)}
+.itinerary-share .share{margin-top:0}

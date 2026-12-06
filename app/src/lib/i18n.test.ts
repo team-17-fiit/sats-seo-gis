@@ -94,7 +94,7 @@ describe('plural', () => {
 describe('sitemap', () => {
   // vyžaduje app/public/data/*.json (python -m pipelines.export_static --from-seed)
   const entries = sitemapEntries('https://x.sk');
-  const pages = 2 + getPaths().length + getPois().length + getPeaks().length;
+  const pages = 3 + getPaths().length + getPois().length + getPeaks().length;
 
   it('has every page in every language', () => {
     expect(entries).toHaveLength(pages * LOCALES.length);
