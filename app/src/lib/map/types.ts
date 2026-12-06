@@ -58,5 +58,10 @@ export interface MapAdapter {
   setView(center: LngLat, zoom: number): void;
   addLayer(spec: LayerSpec): void;
   onPoiClick(cb: (id: string) => void): Unsubscribe;
+  /**
+   * Klik na voľné miesto mapy (nie na bod ani trasu) so súradnicami [lon, lat] (T4-22).
+   * Príprava na „pridať vlastné miesto“ a výber štartu trasy. Klik na bod ide len do onPoiClick.
+   */
+  onMapClick(cb: (lngLat: LngLat) => void): Unsubscribe;
   destroy(): void;
 }

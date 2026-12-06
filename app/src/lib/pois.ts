@@ -35,6 +35,8 @@ export type Poi = {
   image_author?: string | null;
   image_licence?: string | null;
   image_licence_url?: string | null;
+  /** Príbehová karta (S4-4, T4-09) z data/seed/stories.json; null/chýba = miesto kartu nemá. */
+  story?: PoiStory | null;
 };
 
 export const CATEGORY_SK: Record<string, string> = {
@@ -181,10 +183,14 @@ export type PoiImage = {
 // 500 px (štandardná veľkosť náhľadu Commons): 960 px má ~230 kB a na mobile (Slow 4G) prekročí LCP budget.
 const IMAGE_WIDTH = 500;
 
-/** Obrázok miesta z Wikimedia Commons (T3-13) alebo null, ak ho miesto nemá alebo URL nie je z Commons. */
-export function poiImage(p: Poi, width = IMAGE_WIDTH): PoiImage | null {
-  if (!p.image || !URL.canParse(p.image)) return null;
-  const url = new URL(p.image);
+/** Obrázok z Wikimedia Commons (Special:FilePath) alebo null, ak URL chýba alebo nie je z Commons. */
+export function commonsImage(
+  image: string | null | undefined,
+  credit: { author?: string | null; licence?: string | null; licenceUrl?: string | null } = {},
+  width = IMAGE_WIDTH,
+): PoiImage | null {
+  if (!image || !URL.canParse(image)) return null;
+  const url = new URL(image);
   const marker = '/wiki/Special:FilePath/';
   if (!/(^|\.)wikimedia\.org$/.test(url.hostname) || !url.pathname.startsWith(marker)) return null;
   const file = decodeURIComponent(url.pathname.slice(marker.length));
@@ -192,9 +198,57 @@ export function poiImage(p: Poi, width = IMAGE_WIDTH): PoiImage | null {
   return {
     src: `https://commons.wikimedia.org${marker}${encoded}?width=${width}`,
     page: `https://commons.wikimedia.org/wiki/File:${encoded}`,
-    author: p.image_author ?? null,
-    licence: p.image_licence ?? null,
-    licenceUrl: p.image_licence_url ?? null,
+    author: credit.author ?? null,
+    licence: credit.licence ?? null,
+    licenceUrl: credit.licenceUrl ?? null,
+  };
+}
+
+/** Obrázok miesta z Wikimedia Commons (T3-13) alebo null, ak ho miesto nemá alebo URL nie je z Commons. */
+export function poiImage(p: Poi, width = IMAGE_WIDTH): PoiImage | null {
+  return commonsImage(p.image, { author: p.image_author, licence: p.image_licence, licenceUrl: p.image_licence_url }, width);
+}
+
+/** Príbehová karta v data/seed/stories.json (tvar overuje backend/pipelines/stories.py). */
+export type PoiStory = {
+  text_sk: string;
+  text_en?: string | null;
+  source_title: string;
+  source_url: string;
+  author?: string | null;
+  licence: string;
+  licence_url: string;
+  image?: string | null;
+  image_author?: string | null;
+  image_licence?: string | null;
+  image_licence_url?: string | null;
+};
+
+export type StoryCard = {
+  paragraphs: string[];
+  /** Jazyk textu – pri chýbajúcom preklade (T4-11) je EN stránka so slovenským textom. */
+  lang: Locale;
+  source: { title: string; url: string; author: string | null; licence: string; licenceUrl: string };
+  image: PoiImage | null;
+};
+
+/** Údaje pre príbehovú kartu v jazyku stránky alebo null, ak miesto kartu nemá. */
+export function poiStory(p: Poi, locale: Locale = 'sk', width = IMAGE_WIDTH): StoryCard | null {
+  const s = p.story;
+  if (!s?.text_sk?.trim()) return null;
+  const lang: Locale = locale === 'en' && s.text_en?.trim() ? 'en' : 'sk';
+  const text = lang === 'en' ? s.text_en! : s.text_sk;
+  return {
+    paragraphs: text.split(/\r?\n\s*\r?\n/).map((x) => x.trim()).filter(Boolean),
+    lang,
+    source: {
+      title: s.source_title,
+      url: s.source_url,
+      author: s.author ?? null,
+      licence: s.licence,
+      licenceUrl: s.licence_url,
+    },
+    image: commonsImage(s.image, { author: s.image_author, licence: s.image_licence, licenceUrl: s.image_licence_url }, width),
   };
 }
 

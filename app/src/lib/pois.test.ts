@@ -3,7 +3,7 @@ import { validateJsonLd } from '../../scripts/seo/jsonld.mjs';
 import { getPaths } from './paths';
 import {
   DESCRIPTION_MAX, FALLBACK_MIN, categoryLabel, categorySk, getPoi, getPois, parsePois, poiDescription, poiImage, poiJsonLd,
-  poiName, poiToGeoJSON, schemaTypes,
+  poiName, poiStory, poiToGeoJSON, schemaTypes,
   type Poi,
 } from './pois';
 
@@ -155,5 +155,60 @@ describe('poi image (T3-13)', () => {
   it('adds the image to JSON-LD only when there is one', () => {
     expect(poiJsonLd(withImage, 'https://x.sk').image).toBe(poiImage(withImage)?.src);
     expect(poiJsonLd(sample, 'https://x.sk')).not.toHaveProperty('image');
+  });
+});
+
+describe('príbehová karta (T4-09)', () => {
+  const story = {
+    text_sk: 'Prvý odsek.\n\nDruhý odsek.\r\n\r\n',
+    text_en: null,
+    source_title: 'Wikipédia: Devín (hrad)',
+    source_url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)',
+    author: 'prispievatelia Wikipédie',
+    licence: 'CC BY-SA 4.0',
+    licence_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  };
+
+  it('bez karty vráti null', () => {
+    expect(poiStory(sample)).toBeNull();
+    expect(poiStory({ ...sample, story: null })).toBeNull();
+    expect(poiStory({ ...sample, story: { ...story, text_sk: '  ' } })).toBeNull();
+  });
+
+  it('rozdelí text na odseky a nesie zdroj a licenciu', () => {
+    const card = poiStory({ ...sample, story });
+    expect(card?.paragraphs).toEqual(['Prvý odsek.', 'Druhý odsek.']);
+    expect(card?.lang).toBe('sk');
+    expect(card?.source).toEqual({
+      title: 'Wikipédia: Devín (hrad)',
+      url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)',
+      author: 'prispievatelia Wikipédie',
+      licence: 'CC BY-SA 4.0',
+      licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    });
+    expect(card?.image).toBeNull();
+  });
+
+  it('EN stránka použije anglický text, bez prekladu slovenský s lang="sk"', () => {
+    expect(poiStory({ ...sample, story }, 'en')?.lang).toBe('sk');
+    const en = poiStory({ ...sample, story: { ...story, text_en: 'Castle above the confluence.' } }, 'en');
+    expect(en?.lang).toBe('en');
+    expect(en?.paragraphs).toEqual(['Castle above the confluence.']);
+  });
+
+  it('vlastný obrázok karty len z Wikimedia Commons, s autorom a licenciou', () => {
+    const withImage = {
+      ...story,
+      image: 'http://commons.wikimedia.org/wiki/Special:FilePath/Devin02.jpg',
+      image_author: 'Ján Novák',
+      image_licence: 'CC BY-SA 3.0',
+    };
+    expect(poiStory({ ...sample, story: withImage }, 'sk', 960)?.image).toMatchObject({
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Devin02.jpg?width=960',
+      author: 'Ján Novák',
+      licence: 'CC BY-SA 3.0',
+      licenceUrl: null,
+    });
+    expect(poiStory({ ...sample, story: { ...story, image: 'https://example.com/a.jpg' } })?.image).toBeNull();
   });
 });

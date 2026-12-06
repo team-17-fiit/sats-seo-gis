@@ -10,7 +10,13 @@ import heapq
 import json
 import math
 
-SNAP_M = 1500  # zastávka (stred obce, hrad…) musí byť do 1,5 km od siete
+# Napojenie zastávky (stred obce, hrad…) na sieť. Úsek mimo siete sa kreslí priamkou, preto má byť krátky:
+# najprv sa hľadá do SNAP_NEAR_M, až keď tam cesta nie je, do SNAP_M (napr. hrad na kopci bez ciest v OSM).
+SNAP_NEAR_M = 300
+SNAP_M = 1500
+# Meter mimo siete stojí ako SNAP_PENALTY metrov po ceste. Bez toho sa napojenie 1,5 km vzduchom „oplatilo“
+# viac ako obísť to po ceste (hlavné cesty majú cenu ×2) a pri zastávkach vznikali dlhé rovné úseky.
+SNAP_PENALTY = 20.0
 CORRIDORS = (0.3, 0.7)  # šírka koridoru ako podiel vzdialenosti zastávok; pri neúspechu širší
 MIN_CORRIDOR_M = 3000
 # Hlavným cestám sa trasa radšej vyhne (autá); ostatné cesty a chodníky sú rovnocenné.
@@ -45,17 +51,24 @@ def load_graph(cur, a: Point, b: Point, width_m: float) -> dict[Point, list[tupl
     return graph
 
 
-def shortest_path(graph: dict[Point, list[tuple[Point, float]]], a: Point, b: Point) -> list[Point] | None:
+def shortest_path(
+    graph: dict[Point, list[tuple[Point, float]]],
+    a: Point,
+    b: Point,
+    snap_m: float = SNAP_M,
+    penalty: float = SNAP_PENALTY,
+) -> list[Point] | None:
     """Dijkstra zo všetkých uzlov pri zastávke a do ktoréhokoľvek uzla pri zastávke b.
 
-    Viac štartov aj cieľov (do SNAP_M, cena = vzdialenosť k zastávke) rieši aj to, že najbližší
-    uzol môže byť na odtrhnutom kúsku cesty (nádvorie hradu, parkovisko)."""
-    targets = {n: distance_m(n, b) for n in graph if distance_m(n, b) <= SNAP_M}
+    Viac štartov aj cieľov (do snap_m) rieši aj to, že najbližší uzol môže byť na odtrhnutom kúsku
+    cesty (nádvorie hradu, parkovisko). Cena napojenia = vzdialenosť k zastávke × penalty, takže
+    vzdialenejší uzol sa vyberie, len keď sa z bližšieho nedá dostať ďalej."""
+    targets = {n: distance_m(n, b) * penalty for n in graph if distance_m(n, b) <= snap_m}
     if not targets:
         return None
     dist: dict[Point, float] = {}
     prev: dict[Point, Point] = {}
-    heap = [(distance_m(n, a), n) for n in graph if distance_m(n, a) <= SNAP_M]
+    heap = [(distance_m(n, a) * penalty, n) for n in graph if distance_m(n, a) <= snap_m]
     for d, n in heap:
         dist[n] = d
     heapq.heapify(heap)
@@ -82,12 +95,18 @@ def shortest_path(graph: dict[Point, list[tuple[Point, float]]], a: Point, b: Po
     return line if len(line) >= 2 else None
 
 
+def snap_lengths(line: list[Point]) -> tuple[float, float]:
+    """Dĺžka priameho napojenia na začiatku a na konci čiary z route_between (m)."""
+    return distance_m(line[0], line[1]), distance_m(line[-2], line[-1])
+
+
 def route_between(cur, a: Point, b: Point) -> list[Point] | None:
     """Čiara po OSM sieti z a do b, alebo None (vtedy ostane priamka)."""
     straight = distance_m(a, b)
     for share in CORRIDORS:
         graph = load_graph(cur, a, b, max(MIN_CORRIDOR_M, straight * share))
-        line = shortest_path(graph, a, b)
-        if line:
-            return [a, *line, b]  # napojenie na zastávky, aby na seba úseky nadväzovali
+        for snap_m in (SNAP_NEAR_M, SNAP_M):
+            line = shortest_path(graph, a, b, snap_m)
+            if line:
+                return [a, *line, b]  # napojenie na zastávky, aby na seba úseky nadväzovali
     return None

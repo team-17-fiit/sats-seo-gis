@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 
 from .common import connect, in_slovakia_bbox, slugify, source_ids
-from .network import route_between
+from .network import SNAP_NEAR_M, route_between, snap_lengths
 from .quality import PUBLISH_THRESHOLD, quality_score, tier_for
 
 DEDUP_RADIUS_M = 150
@@ -286,6 +286,9 @@ def build_path_geometry(cur) -> int:
         line = route_between(cur, (ax, ay), (bx, by))
         if not line:
             continue
+        far = [round(m) for m in snap_lengths(line) if m > SNAP_NEAR_M]
+        if far:  # zastávka bez cesty v okolí 300 m – v mape bude dlhší rovný kúsok; skontrolovať polohu v OSM
+            print(f"  varovanie: úsek {segment_id} má napojenie na sieť {far} m (> {SNAP_NEAR_M} m)")
         cur.execute(
             """UPDATE canonical.path_segment
                SET geom = ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), surface = 'osm', source_id = %s, licence_id = %s
