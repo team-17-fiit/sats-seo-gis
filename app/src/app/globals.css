@@ -78,7 +78,8 @@ main{max-width:var(--page-width);margin:0 auto;padding:0 var(--space-3) var(--sp
 .tabs{margin:var(--space-3) 0}
 .tab-radio{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
 .tab-list{display:flex;gap:var(--space-1);margin:0 0 var(--space-4);border-bottom:1px solid var(--color-line)}
-.tab-list label{padding:.75rem 1.25rem;font-weight:600;white-space:nowrap;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;color:color-mix(in srgb,var(--color-ink) 75%,var(--color-bg))}
+.tab-list label{padding:.75rem 1.25rem;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;color:color-mix(in srgb,var(--color-ink) 75%,var(--color-bg))}
+@media (max-width:30rem){.tab-list label{padding:.75rem .75rem}}
 .tab-list label:hover{color:var(--color-ink)}
 #tab-info:checked~.tab-list label[for="tab-info"],#tab-story:checked~.tab-list label[for="tab-story"]{color:var(--color-forest);border-bottom-color:var(--color-forest)}
 #tab-info:focus-visible~.tab-list label[for="tab-info"],#tab-story:focus-visible~.tab-list label[for="tab-story"]{outline:3px solid var(--color-focus);outline-offset:-3px}

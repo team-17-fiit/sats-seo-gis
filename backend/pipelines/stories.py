@@ -12,9 +12,11 @@ from .common import DATA_DIR
 
 SEED_STORIES = DATA_DIR / "seed" / "stories.json"
 TEXT_MAX = 1200
-REQUIRED = ("slug", "text_sk", "source_title", "source_url", "licence", "licence_url")
+REQUIRED = ("slug", "text_sk", "sources", "licence", "licence_url")
 OPTIONAL = ("text_en", "author", "image", "image_author", "image_licence", "image_licence_url")
-URL_FIELDS = ("source_url", "licence_url", "image", "image_licence_url")
+URL_FIELDS = ("licence_url", "image", "image_licence_url")
+# licencia (napr. CC BY-SA) vyžaduje uviesť a odkázať každé dielo, z ktorého je text zložený
+SOURCE_KEYS = ("title", "url")
 
 
 def load_stories(path: Path = SEED_STORIES) -> list[dict]:
@@ -44,10 +46,32 @@ def validate_stories(stories: list[dict], slugs: set[str]) -> list[str]:
         for key in ("text_sk", "text_en"):
             if len(s.get(key) or "") > TEXT_MAX:
                 errors.append(f"{where}: {key} má viac ako {TEXT_MAX} znakov")
+        errors.extend(_source_errors(where, s.get("sources")))
         for key in URL_FIELDS:
             value = s.get(key)
             if value and not str(value).startswith(("https://", "http://commons.wikimedia.org/")):
                 errors.append(f"{where}: {key} nie je https odkaz")
+    return errors
+
+
+def _source_errors(where: str, sources) -> list[str]:
+    if sources in (None, "", []):
+        return []  # chýbajúce sources hlási kontrola REQUIRED
+    if not isinstance(sources, list):
+        return [f"{where}: sources musí byť zoznam {{title, url}}"]
+    errors = []
+    for j, src in enumerate(sources):
+        at = f"{where}: sources[{j}]"
+        if not isinstance(src, dict):
+            errors.append(f"{at} musí byť objekt {{title, url}}")
+            continue
+        for key in SOURCE_KEYS:
+            if not str(src.get(key) or "").strip():
+                errors.append(f"{at}: chýba {key}")
+        if set(src) - set(SOURCE_KEYS):
+            errors.append(f"{at}: neznáme polia {sorted(set(src) - set(SOURCE_KEYS))}")
+        if src.get("url") and not str(src["url"]).startswith("https://"):
+            errors.append(f"{at}: url nie je https odkaz")
     return errors
 
 
