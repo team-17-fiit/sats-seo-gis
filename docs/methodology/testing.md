@@ -18,7 +18,7 @@
 | **Prístupnosť (T3-15, K17)** | axe-core v Playwright + vlastné testy | WCAG 2.2 AA na každej stránke zo sitemap, tmavá téma, mobil, načítaná mapa; klávesnica, viditeľný fokus, reflow 320 px, text 200 %, reduced motion | 0 porušení WCAG A/AA, 0 serious/critical best-practice | `app/tests/a11y.spec.js` |
 | **Výkon (T3-14, K1–K4)** | Lighthouse CI (desktop + mobil), Playwright | skóre ≥ 80, LCP, CLS, TBT, FCP, veľkosť JS/HTML/celku, počet požiadaviek, 0 cudzích domén, CLS a JS po načítaní mapy | budgety v [performance-budgets.md](performance-budgets.md) | `app/lighthouse/`, `app/tests/budgets.spec.js` |
 | **Offline / service worker (T4-06, T4-07, K11)** | Vitest (napodobený SW) + Playwright (skutočný SW, `setOffline`) | registrácia a navigation preload, offline stránka bez siete (SK aj EN, bez chýb v konzole), návrat po obnovení pripojenia, 404 ostane 404, navštívené stránky a geometrie `/geo/*.json` bez siete (aj vstupná stránka, kde sa SW zaregistroval), stropy cache, kúsky `.pmtiles` (Range/206) zo siete a bez siete z cache, nový ETag zmaže staré kúsky (T4-08), cache-first `_next/static`, mazanie starých cache | 100 % pass | `app/scripts/build-sw.test.mjs`, `app/tests/offline.spec.js` |
-| Záťaž | k6 | p95 API | K1–K4 | (šprint 4-4Z) |
+| **Záťaž API (T4-13, S4-5)** | k6 (Docker `grafana/k6`) | mix endpointov ako z webu (okolie, filtre, vyhľadávanie, detaily, 404/422); p95 < 300 ms celkovo aj pre každý endpoint, chybovosť < 1 %, checks > 99 %, žiadne vypadnuté požiadavky; kontrola kontroly (`P95_MS=1` musí zlyhať) | smoke v každom PR (`api-load`, režim file); load nad PostGIS + Docker image každú noc (`load-test.yml`) | `backend/load/api.js`, [k6-testing.md](../k6-testing.md) |
 
 ## Spustenie lokálne (v `app/`)
 
@@ -29,6 +29,10 @@ npm run test:seo       # SEO + JSON-LD kontrola všetkých stránok
 npm run test:e2e       # Playwright (vrátane a11y a budgetov); npm run test:a11y / test:budgets samostatne
 npm run lhci           # Lighthouse CI desktop; npm run lhci:mobile = mobil
 ```
+
+Záťaž API (v koreni repa, stačí Docker): `make load-smoke` proti bežiacemu API, alebo celé nad PostGIS
+`docker compose up -d --build db api && docker compose run --rm etl && docker compose run --rm k6 run -e PROFILE=load backend/load/api.js`
+([k6-testing.md](../k6-testing.md)).
 
 `npm run preview` spúšťa `scripts/preview.mjs` – server, ktorý sa správa ako GitHub Pages
 (gzip, `/cesta` → `/cesta/`, 404 so stavom 404). Pozor: na niektorých firemných počítačoch
