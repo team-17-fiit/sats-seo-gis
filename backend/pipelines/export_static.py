@@ -16,6 +16,7 @@ import sys
 from . import geocheck
 from .common import APP_DATA_DIR, connect
 from .seed_paths import CURATED_TIER, load_seed
+from .stories import attach_stories, load_stories, validate_stories
 
 OUTPUT = APP_DATA_DIR / "paths.json"
 POI_OUTPUT = APP_DATA_DIR / "pois.json"
@@ -156,12 +157,18 @@ def main() -> None:
         p["paths"].sort(key=lambda s: order.get(s, len(order)))
     if geocheck.report(geocheck.check_export(paths, pois)):
         sys.exit("Export nezapísaný: geokontrola našla chyby (pipelines.geocheck, T2-11)")
+    stories = load_stories()
+    story_errors = validate_stories(stories, {p["slug"] for p in pois})
+    if story_errors:
+        print("\n".join(story_errors), file=sys.stderr)
+        sys.exit("Export nezapísaný: chyby v data/seed/stories.json (T4-09)")
+    attach_stories(pois, stories)
     APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
     _write(OUTPUT, paths)
     _write(POI_OUTPUT, pois)
     root = OUTPUT.parents[3]
     print(f"Export: {len(paths)} trás -> {OUTPUT.relative_to(root)}")
-    print(f"Export: {len(pois)} miest T1 -> {POI_OUTPUT.relative_to(root)}")
+    print(f"Export: {len(pois)} miest T1 -> {POI_OUTPUT.relative_to(root)}, {len(stories)} príbehových kariet")
 
 
 if __name__ == "__main__":

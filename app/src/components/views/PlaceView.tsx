@@ -2,11 +2,13 @@
 // s canonical adresou, hreflang alternatívami a štruktúrovanými dátami schema.org.
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import CommonsPhoto from '@/components/CommonsPhoto';
 import JsonLd from '@/components/JsonLd';
 import LangSwitch from '@/components/LangSwitch';
 import { poiGroupOf } from '@/lib/map/style';
 import MapLoader from '@/components/MapLoader';
 import NearbyPois from '@/components/NearbyPois';
+import StoryCard from '@/components/StoryCard';
 import Stripes from '@/components/Stripes';
 import { alternatesFor, mapTexts, pagePath, T, type Locale } from '@/lib/i18n';
 import { socialMetadata } from '@/lib/og';
@@ -79,30 +81,7 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
         {other && other !== name && <p lang={locale === 'en' ? 'sk' : 'en'} className="muted">{other}</p>}
       </header>
       <main id="main" tabIndex={-1}>
-        {image && (
-          // Foto sa načíta až po rozbalení: lazy obrázok v zatvorenom <details> prehliadač nesťahuje, takže pri
-          // načítaní stránky nejde žiadna požiadavka na Wikimedia (cookies tretej strany – Lighthouse best practices).
-          <figure className="place-image">
-            <details>
-              <summary><span className="show">{t.showPhoto}</span><span className="hide">{t.hidePhoto}</span></summary>
-              {/* statický export: obrázok ide priamo z Commons, next/image by ho aj tak neoptimalizoval */}
-              <picture>
-                {/* na mobile 500 px, na širšej obrazovke ostrejších 960 px */}
-                <source media="(min-width: 600px)" srcSet={poiImage(p, 960)?.src} />
-                <img src={image.src} alt={name} width={960} height={640} loading="lazy" decoding="async" />
-              </picture>
-            </details>
-            <figcaption>
-              {t.photo}{image.author && <>: {image.author}</>}
-              {image.licence && (
-                <> · {image.licenceUrl
-                  ? <a href={image.licenceUrl} rel="license noopener noreferrer">{image.licence}</a>
-                  : image.licence}</>
-              )}
-              {' · '}<a href={image.page} rel="noopener noreferrer">Wikimedia Commons</a>
-            </figcaption>
-          </figure>
-        )}
+        {image && <CommonsPhoto image={image} large={poiImage(p, 960)} alt={name} locale={locale} />}
 
         <p>
           {poiDescription(p, paths.map((x) => x.name_sk), locale)}
@@ -130,6 +109,8 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
           <dt>{t.coordinates}</dt>
           <dd>{p.lat.toFixed(4)} °N, {p.lon.toFixed(4)} °E {t.approx}</dd>
         </dl>
+
+        <StoryCard poi={p} name={name} locale={locale} />
 
         <section aria-label={t.placeMapAria}>
           <MapLoader

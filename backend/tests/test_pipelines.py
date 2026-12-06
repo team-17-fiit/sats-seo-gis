@@ -8,6 +8,7 @@ from pipelines.load_rurallure import parse_ds1, parse_ds6
 from pipelines.network import shortest_path
 from pipelines.quality import WEIGHTS, quality_score, tier_for
 from pipelines.seed_paths import load_seed, validate_seed
+from pipelines.stories import attach_stories, load_stories, validate_stories
 from pipelines.validate import parse_checks
 
 
@@ -124,6 +125,56 @@ def test_poi_export_has_enriched_fields_even_from_seed():
         assert p["image_author"] is None
         assert p["image_licence"] is None
         assert p["image_licence_url"] is None
+
+
+STORY = {
+    "slug": "devin",
+    "text_sk": "Hrad nad sútokom Moravy a Dunaja.\n\nDruhý odsek.",
+    "source_title": "Wikipédia: Devín (hrad)",
+    "source_url": "https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)",
+    "licence": "CC BY-SA 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+}
+
+
+def test_seed_stories_are_valid():
+    # T4-09: kontrakt data/seed/stories.json voči miestam, ktoré majú stránku
+    slugs = {p["slug"] for p in pois_from_seed()}
+    assert validate_stories(load_stories(), slugs) == []
+
+
+def test_story_validation_reports_problems():
+    slugs = {"devin"}
+    assert validate_stories([STORY], slugs) == []
+    errors = validate_stories(
+        [
+            {**STORY, "licence": ""},
+            {**STORY, "slug": "neexistuje"},
+            {**STORY, "source_url": "ftp://x"},
+            {**STORY, "text_sk": "x" * 1201, "extra": 1},
+            STORY,
+        ],
+        slugs,
+    )
+    text = "\n".join(errors)
+    for expected in (
+        "chýba licence",
+        "nie je v pois.json",
+        "source_url nie je https",
+        "1200 znakov",
+        "neznáme polia ['extra']",
+        "duplicitná karta",
+    ):
+        assert expected in text
+
+
+def test_attach_stories_gives_every_poi_the_same_shape():
+    pois = attach_stories([{"slug": "devin"}, {"slug": "bardejov"}], [STORY])
+    assert pois[1]["story"] is None
+    story = pois[0]["story"]
+    assert story["text_sk"].startswith("Hrad")
+    assert story["text_en"] is None and story["image"] is None
+    assert "slug" not in story
 
 
 def _graph(*ways):
