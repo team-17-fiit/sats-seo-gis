@@ -12,6 +12,8 @@
 //   2. navigácia (HTML stránky)      -> sieť a uložiť; bez siete uložená stránka, inak offline stránka (T4-07)
 //   3. /geo/*.json (geometrie trás)  -> sieť a uložiť; bez siete uložená kópia (T4-07)
 //   4. /_next/static/ (CSS, JS)      -> cache-first (súbory majú hash v názve, nemenia sa)
+//      /map/ (písma, ikony mapy)     -> cache-first (pevná verzia z fetch-map-assets.mjs, T4-02);
+//      /map/*.json (štýl, popis ikon) -> sieť a uložiť (štýl sa mení s nasadením), bez siete uložený
 //   5. ostatné súbory z precache     -> cache-first (ikony offline stránky)
 // Ukladá sa len to, čo návštevník naozaj otvoril – nič sa nesťahuje vopred (rozhodnutie pre T4-07).
 // Nespracúva: iné metódy ako GET, iné domény (OpenFreeMap, Wikimedia, API), požiadavky s Range mimo .pmtiles.
@@ -36,6 +38,8 @@ const STATIC_CACHE = 'sats-static'; // /_next/static/ – názvy s hashom, preto
 const PAGES_CACHE = 'sats-pages'; // navštívené stránky (T4-07) – ostávajú aj po novom nasadení
 const DATA_CACHE = 'sats-data'; // geometrie trás /geo/*.json, ktoré návštevník otvoril na mape (T4-07)
 const TILES_CACHE = 'sats-tiles-v1'; // vlastné dlaždice PMTiles – patrí T4-08, activate ju nemaže
+// písma a ikony podkladovej mapy (T4-02); pri zmene COMMIT vo fetch-map-assets.mjs zvýšiť číslo -> staré sa zmažú
+const MAP_CACHE = 'sats-map-v1';
 // Stropy počtu záznamov (najstaršie sa zmažú), aby cache po mnohých návštevách a nasadeniach nerástli donekonečna.
 const STATIC_MAX_ENTRIES = 120;
 const PAGES_MAX_ENTRIES = 60; // stránka má ~5–15 kB (gzip) -> najviac rádovo 1 MB
@@ -43,6 +47,8 @@ const DATA_MAX_ENTRIES = 30; // geometria trasy má desiatky kB
 // Kúsky .pmtiles (hlavička, adresáre, dlaždice) – dlaždica má ~1–50 kB, 400 kúskov je rádovo 5–15 MB.
 // Pokryje niekoľko trás a miest, ktoré si návštevník pozrel; celé Slovensko (~38 MB) sa vopred nesťahuje.
 const TILES_MAX_ENTRIES = 400;
+// Písmo je rozdelené po 256 znakov (súbor ~2–80 kB); slovenské a okolité názvy potrebujú len pár rozsahov.
+const MAP_MAX_ENTRIES = 80;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -60,7 +66,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, DATA_CACHE, TILES_CACHE]);
+      const keep = new Set([SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, DATA_CACHE, TILES_CACHE, MAP_CACHE]);
       const names = await caches.keys();
       await Promise.all(names.filter((n) => n.startsWith('sats-') && !keep.has(n)).map((n) => caches.delete(n)));
       await trimCache(STATIC_CACHE, STATIC_MAX_ENTRIES);
@@ -131,6 +137,16 @@ self.addEventListener('fetch', (event) => {
   // 4. Statické súbory Next.js s hashom v názve
   if (url.pathname.startsWith(`${BASE}/_next/static/`)) {
     event.respondWith(cacheFirst(event, STATIC_CACHE));
+    return;
+  }
+
+  // 4b. Písma a ikony podkladovej mapy (T4-02) – bez nich MapLibre offline nevykreslí popisy ani ikony
+  if (url.pathname.startsWith(`${BASE}/map/`)) {
+    event.respondWith(
+      url.pathname.endsWith('.json')
+        ? networkFirst(event, MAP_CACHE, MAP_MAX_ENTRIES)
+        : cacheFirst(event, MAP_CACHE, MAP_MAX_ENTRIES),
+    );
     return;
   }
 
@@ -312,7 +328,7 @@ async function saveAndTrim(cacheName, key, response, max) {
 // ----------------------------------------------------------------------------- 4. Statické súbory
 
 /** Cache-first: z cache, inak zo siete a uložiť (len úspešné odpovede; sem chodí len vlastný server). */
-async function cacheFirst(event, cacheName) {
+async function cacheFirst(event, cacheName, max) {
   const { request } = event;
   const cached = await caches.match(request);
   if (cached) return cached;
@@ -320,7 +336,12 @@ async function cacheFirst(event, cacheName) {
   if (response.ok) {
     const copy = response.clone();
     // zápis do cache nebrzdí odpoveď; waitUntil drží SW nažive, kým sa nedokončí
-    event.waitUntil(caches.open(cacheName).then((cache) => cache.put(request, copy)));
+    event.waitUntil(
+      caches.open(cacheName).then(async (cache) => {
+        await cache.put(request, copy);
+        if (max) await trimCache(cacheName, max);
+      }),
+    );
   }
   return response;
 }
