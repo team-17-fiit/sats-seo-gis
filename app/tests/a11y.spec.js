@@ -213,6 +213,33 @@ test.describe('klávesnica', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('#map[data-ready="true"]')).toBeAttached({ timeout: 15_000 });
   });
+
+  // T4-14 (ručná kontrola): tlačidlo po načítaní zmizne – fokus padal na <body> a čítačka nič neohlásila
+  test('statický náhľad: po načítaní je fokus na mape a stav sa ohlási (EN)', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }));
+    await page.goto('/en/trails/cesta-marie/');
+    await page.waitForFunction(() => !document.querySelector('#load-map[disabled]'));
+    await page.locator('#load-map').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#map[data-ready="true"][data-adapter="static"]')).toBeAttached({ timeout: 15_000 });
+    await expect(page.locator('#map')).toBeFocused();
+    await expect(page.locator('#map')).toHaveAttribute('role', 'group');
+    await expect(page.locator('#map-status')).toHaveText(/A preview of the map is shown/);
+  });
+
+  test('MapLibre: fokus prejde na canvas, ovládanie a názov mapy sú po slovensky', async ({ page }) => {
+    await page.goto('/trasy/cesta-marie/');
+    await page.waitForFunction(() => !document.querySelector('#load-map[disabled]'));
+    await page.locator('#load-map').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#map[data-ready="true"][data-adapter="maplibre"]')).toBeAttached({ timeout: 20_000 });
+    const canvas = page.locator('#map canvas');
+    await expect(canvas).toBeFocused();
+    await expect(canvas).toHaveAttribute('aria-label', 'Mapa trasy Cesta Márie');
+    await expect(page.getByRole('button', { name: 'Priblížiť' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Oddialiť' })).toBeVisible();
+    await expect(page.locator('#map-status')).toHaveText(/Mapa je načítaná/);
+  });
 });
 
 test.describe('zobrazenie', () => {
