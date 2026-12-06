@@ -62,7 +62,14 @@ export type MapOptions = {
   zoom: number;
   /** URL štýlu podkladovej mapy (MapLibre). Static adapter ho ignoruje. */
   style?: string;
+  /** Prístupný názov mapy v jazyku stránky, napr. „Mapa trasy Cesta Márie“ (T4-14). */
+  label?: string;
+  /** Texty ovládacích prvkov mapy v jazyku stránky (MapLibre ich inak má po anglicky, T4-14). */
+  ui?: MapUiTexts;
 };
+
+/** Popisy tlačidiel a prvkov MapLibre (zoom, sever, atribúcia, zatvorenie popupu). */
+export type MapUiTexts = { zoomIn: string; zoomOut: string; resetBearing: string; attribution: string; closePopup: string };
 
 export type Unsubscribe = () => void;
 

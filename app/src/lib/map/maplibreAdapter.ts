@@ -3,6 +3,7 @@ import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
 import { resolveClusterOptions } from './cluster';
+import { localeFor } from './mapLocale';
 import { pmtilesSource } from './pmtilesSource';
 import { poiColorExpression } from './style';
 import {
@@ -45,6 +46,8 @@ export class MapLibreAdapter implements MapAdapter {
           center: opts.center,
           zoom: opts.zoom,
           attributionControl: { compact: true },
+          // T4-14: názov mapy (canvas aria-label) a popisy tlačidiel v jazyku stránky – predvolene sú anglické
+          locale: localeFor(opts),
         });
         map.addControl(new maplibregl.NavigationControl());
         this.map = map;

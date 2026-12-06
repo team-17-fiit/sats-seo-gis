@@ -280,3 +280,8 @@ export function poiJsonLd(p: Poi, siteUrl: string, paths: { slug: string; name_s
   // schema.org nepovoľuje: subjectOf očakáva CreativeWork/Event, TouristTrip je Intangible.
   return data;
 }
+
+/** Texty bloku „V okolí“ (T4-14): názvy kategórií v jazyku stránky a formát vzdialenosti (klient ich dostane ako props). */
+export function nearbyTexts(locale: Locale) {
+  return { categories: locale === 'en' ? CATEGORY_EN : CATEGORY_SK, numberLocale: locale === 'en' ? 'en-GB' : 'sk-SK' };
+}

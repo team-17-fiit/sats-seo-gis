@@ -7,7 +7,7 @@ import MapLoader from '@/components/MapLoader';
 import PlaceFilters from '@/components/PlaceFilters';
 import { TILES_URL } from '@/lib/site';
 import Stripes from '@/components/Stripes';
-import { alternatesFor, mapTexts, pagePath, T, type Locale } from '@/lib/i18n';
+import { alternatesFor, mapTexts, pagePath, PLACE_FORMS, T, type Locale } from '@/lib/i18n';
 import { socialMetadata } from '@/lib/og';
 import type { FeatureCollection, PointFeature } from '@/lib/map';
 import { PEAK_COLOR, POI_GROUPS } from '@/lib/map/style';
@@ -51,12 +51,16 @@ export default function HomeView({ locale }: { locale: Locale }) {
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
+        {/* filtre sú samostatný blok nad mapou – filtrujú zoznam miest, nie mapu (T4-14: predtým boli v regióne „Mapa vrcholov“) */}
+        <PlaceFilters
+          locale={locale}
+          texts={{
+            title: t.filtersTitle, category: t.filterCategory, region: t.filterRegion, all: t.filterAll, none: t.filterNone,
+            found: t.filterFound, loading: t.filterLoading, places: PLACE_FORMS[locale],
+          }}
+          placeHref={pagePath(locale, 'place', '__slug__')}
+        />
         <section id="map-section" aria-label={t.peaksMap}>
-          <PlaceFilters
-            locale={locale}
-            texts={{ title: t.filtersTitle, category: t.filterCategory, region: t.filterRegion, all: t.filterAll, none: t.filterNone }}
-            placeHref={pagePath(locale, 'place', '__slug__')}
-          />
           <MapLoader
             texts={mapTexts(locale)}
             label={t.peaksMap}
