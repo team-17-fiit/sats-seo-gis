@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import LangSwitch from '@/components/LangSwitch';
 import MapLoader from '@/components/MapLoader';
+import PlaceFilters from '@/components/PlaceFilters';
 import { TILES_URL } from '@/lib/site';
 import Stripes from '@/components/Stripes';
 import { alternatesFor, mapTexts, pagePath, T, type Locale } from '@/lib/i18n';
@@ -49,6 +50,11 @@ export default function HomeView({ locale }: { locale: Locale }) {
       </header>
       <main id="main" tabIndex={-1}>
         <section id="map-section" aria-label={t.peaksMap}>
+          <PlaceFilters
+            locale={locale}
+            texts={{ title: t.filtersTitle, category: t.filterCategory, region: t.filterRegion, all: t.filterAll, none: t.filterNone }}
+            placeHref={pagePath(locale, 'place', '__slug__')}
+          />
           <MapLoader
             texts={mapTexts(locale)}
             label={t.peaksMap}

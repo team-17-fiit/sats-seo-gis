@@ -91,3 +91,9 @@ body,a,.map-box,.path-card,#load-map,.theme-toggle,.badge{transition:background-
 .skip-link{position:absolute;left:var(--space-3);top:-3rem;z-index:10;padding:var(--space-2) var(--space-3);background:var(--color-forest);color:var(--color-on-forest);font-weight:600}
 .skip-link:focus{top:var(--space-2);outline:3px solid var(--color-focus);outline-offset:2px}
 main:focus{outline:none}
+.filters{margin:0 0 var(--space-3)}
+.filters h2{margin:0 0 var(--space-2);font-size:var(--text-lg)}
+.filters-row{display:flex;flex-wrap:wrap;gap:var(--space-3)}
+.filters label{display:grid;gap:var(--space-1);font-weight:600}
+.filters select{font:inherit;padding:.4rem .6rem;min-width:12rem;color:inherit;background:var(--color-surface);border:1px solid var(--color-line)}
+.filters ul{margin:var(--space-2) 0 0;padding-left:1.2rem}
