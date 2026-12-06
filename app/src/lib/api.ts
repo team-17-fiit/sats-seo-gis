@@ -21,3 +21,27 @@ export async function fetchPoisNear(lat: number, lon: number, radius = 5000, sig
   if (!res.ok) throw new Error(`API ${res.status}`);
   return res.json();
 }
+
+/** Kategória alebo kraj pre filtre (/api/v1/categories, /api/v1/regions). */
+export type FilterOption = { code: string; name_sk: string; name_en: string };
+
+export type FoundPoi = { slug: string; name_sk: string; name_en: string | null; category: string; tier: number };
+
+async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  return res.json();
+}
+
+export const fetchCategories = (signal?: AbortSignal) => getJson<FilterOption[]>(`${API_URL}/api/v1/categories`, signal);
+export const fetchRegions = (signal?: AbortSignal) => getJson<FilterOption[]>(`${API_URL}/api/v1/regions`, signal);
+
+export function filterUrl(filters: { category?: string; region?: string }, base = API_URL): string {
+  const params = new URLSearchParams({ limit: '100' });
+  if (filters.category) params.set('category', filters.category);
+  if (filters.region) params.set('region', filters.region);
+  return `${base}/api/v1/pois?${params}`;
+}
+
+export const fetchFilteredPois = (filters: { category?: string; region?: string }, signal?: AbortSignal) =>
+  getJson<FoundPoi[]>(filterUrl(filters), signal);
