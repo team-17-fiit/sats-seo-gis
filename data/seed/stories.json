@@ -1,9 +1,9 @@
 {
   "_meta": {
-    "note": "Príbehové karty miest (S4-4, US-3). Texty dopĺňa T4-10 (SK) a T4-11 (EN), komponent je T4-09. Každá karta musí mať zdroj a licenciu, ktorá dovoľuje ďalšie použitie (napr. Wikipédia CC BY-SA 4.0); nový zdroj zapíš do docs/planning/data-licence-register.md. Text 1-3 odseky oddelené prázdnym riadkom (\\n\\n), max 1200 znakov. pipelines.export_static ich pridá do app/public/data/pois.json ako pole story.",
+    "note": "Príbehové karty miest (S4-4, US-3). Texty dopĺňa T4-10 (SK) a T4-11 (EN), komponent je T4-09. Každá karta musí mať zdroj a licenciu, ktorá dovoľuje ďalšie použitie (napr. Wikipédia CC BY-SA 4.0); nový zdroj zapíš do docs/planning/data-licence-register.md. Text 1-3 odseky oddelené prázdnym riadkom (\\n\\n), max 1200 znakov. Text sa na stránke vypíše ako HTML presne tak, ako je tu, takže môžeš použiť <b>, <i>, <a href=\"...\"> a pod. Odseky sa oddeľujú prázdnym riadkom. pipelines.export_static ich pridá do app/public/data/pois.json ako pole story.",
     "fields": {
       "slug": "slug miesta tieru T1 (zastávka kurátorskej trasy)",
-      "text_sk": "príbeh po slovensky (povinné)",
+      "text_sk": "Príbeh po slovensky (povinné)",
       "text_en": "príbeh po anglicky (T4-11; bez neho EN stránka ukáže slovenský text)",
       "source_title": "názov zdroja, napr. 'Wikipédia: Devín (hrad)'",
       "source_url": "https odkaz na zdroj",

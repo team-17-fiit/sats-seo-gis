@@ -12,9 +12,10 @@ export default function StoryCard({ poi, name, locale }: { poi: Poi; name: strin
   return (
     <section className="story-card" aria-labelledby="story-heading" id="story">
       <h2 id="story-heading">{t.storyHeading}</h2>
+      {/* text je z nášho data/seed/stories.json (nie od používateľov), preto sa vypíše ako HTML */}
       {/* chýbajúci preklad: text ostane slovenský a čítačka ho prečíta po slovensky */}
       <div lang={story.lang !== locale ? story.lang : undefined}>
-        {story.paragraphs.map((text, i) => <p key={i}>{text}</p>)}
+        {story.paragraphs.map((text, i) => <p key={i} dangerouslySetInnerHTML={{ __html: text }} />)}
       </div>
       {story.image && (
         <CommonsPhoto
