@@ -287,6 +287,20 @@ describe('SEO audit – každá chyba sa naozaj zachytí', () => {
     expect(errorRules(res)).toContain('404-noindex');
   });
 
+  // T4-06: offline stránka service workera je technická ako 404 – nie je v sitemap a nepočíta sa medzi stránky
+  const OFFLINE = '<!DOCTYPE html><html lang="sk"><head><meta name="robots" content="noindex, nofollow"/><title>Ste offline</title></head><body><h1>Ste offline</h1><a href="./">Skúsiť znova</a></body></html>';
+  it('offline stránka s noindex mimo sitemap je v poriadku', () => {
+    const res = run(makeSite((f) => { f['offline/index.html'] = OFFLINE; }));
+    expect(res.pages).toBe(10);
+    expect(errorRules(res)).toEqual([]);
+  });
+
+  it('offline stránka bez noindex -> offline-noindex, s canonical -> offline-canonical', () => {
+    expect(errorRules(run(makeSite((f) => { f['offline/index.html'] = OFFLINE.replace(/<meta name="robots"[^>]*>/, ''); })))).toEqual(['offline-noindex']);
+    const withCanonical = OFFLINE.replace('</head>', `<link rel="canonical" href="${SITE}/offline/"/></head>`);
+    expect(errorRules(run(makeSite((f) => { f['offline/index.html'] = withCanonical; })))).toEqual(['offline-canonical']);
+  });
+
   it('produkčný build s placeholder adresou -> site-url-placeholder', () => {
     const dir = makeSite();
     expect(errorRules(auditSite({ outDir: dir, siteUrl: SITE, production: true }))).not.toContain('site-url-placeholder');
