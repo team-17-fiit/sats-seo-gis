@@ -33,7 +33,7 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `team_curated` | Kurátorské dáta tímu (`data/seed/paths.json`, `peaks.geojson`) | CC-BY-4.0 | 7 trás, zastávky, vrcholy | `path`, `poi`, `poi_path` | priebežne | ✅ seed |
 | `openfreemap` | OpenFreeMap štýl „liberty“ (dlaždice z OSM) | ODbL-1.0 | záložná podkladová mapa pri lokálnom vývoji bez `basemap.pmtiles` | – (runtime) | – | ✅ len vývoj |
 | `protomaps` | Protomaps basemap – denný build planéty, výrez SR + 10 km (`pmtiles extract --region`) | ODbL-1.0 (OSM) + PD (Natural Earth) | vlastná podkladová mapa (T4-01) | – (súbor `basemap.pmtiles`) | mesačne a po zmene workflow Basemap (automaticky) | ✅ výrez (T4-01), štýl (T4-02) |
-| `basemaps_assets` | Písma Noto Sans (Regular, Medium, Italic) a ikony štýlu – `protomaps/basemaps-assets` | OFL-1.1 (písma) | popisy a ikony podkladovej mapy (T4-02) | – (súbory `/map/`) | pri zmene commitu v `fetch-map-assets.mjs` | ✅ |
+| `basemaps_assets` | Písma Noto Sans (Regular, Medium, Italic) a ikony štýlu – `protomaps/basemaps-assets` (commit `028c18f7`, archív overený SHA256) | OFL-1.1 (písma, `fonts/OFL.txt`) + MIT (ikony odvodené z `tangrams/icons`, © 2017 Mapzen, `sprites/LICENSE.md`) | popisy a ikony podkladovej mapy (T4-02) | – (súbory `/map/`) | pri zmene commitu v `fetch-map-assets.mjs` | ✅ |
 
 ## Odvodené exporty
 
