@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseAdapter } from './createMap';
 import { FakeMapAdapter } from './fakeMapAdapter';
-import { project, SK_BOUNDS } from './staticImageAdapter';
+import { project, SK_BOUNDS, unproject } from './staticImageAdapter';
 
 describe('chooseAdapter', () => {
   it('uses MapLibre when WebGL is available and data saver is off', () => {
@@ -41,12 +41,51 @@ describe('FakeMapAdapter', () => {
     map.click('rysy');
     expect(seen).toEqual(['devin']);
   });
+
+  it('delivers map clicks with coordinates until unsubscribed (T4-22)', () => {
+    const map = new FakeMapAdapter();
+    const seen: [number, number][] = [];
+    const off = map.onMapClick((lngLat) => seen.push(lngLat));
+    map.clickAt([19.15, 48.74]);
+    off();
+    map.clickAt([17.1, 48.1]);
+    expect(seen).toEqual([[19.15, 48.74]]);
+  });
+
+  it('keeps POI clicks and map clicks separate', () => {
+    const map = new FakeMapAdapter();
+    const pois: string[] = [];
+    const spots: [number, number][] = [];
+    map.onPoiClick((id) => pois.push(id));
+    map.onMapClick((lngLat) => spots.push(lngLat));
+    map.click('devin');
+    expect(spots).toEqual([]);
+    map.clickAt([19.15, 48.74]);
+    expect(pois).toEqual(['devin']);
+  });
+
+  it('drops map click handlers on destroy', () => {
+    const map = new FakeMapAdapter();
+    const seen: unknown[] = [];
+    map.onMapClick((lngLat) => seen.push(lngLat));
+    map.destroy();
+    map.clickAt([19.15, 48.74]);
+    expect(seen).toEqual([]);
+  });
 });
 
 describe('static projection', () => {
   it('maps the bounds corners to the SVG corners (y grows downwards)', () => {
     expect(project(SK_BOUNDS[0], SK_BOUNDS, 1000, 600)).toEqual([0, 600]);
     expect(project(SK_BOUNDS[1], SK_BOUNDS, 1000, 600)).toEqual([1000, 0]);
+  });
+  it('unproject is the inverse of project (click on the static map -> lon/lat, T4-22)', () => {
+    for (const ll of [[17.107, 48.148], [21.258, 48.716], [20.0, 49.17]] as [number, number][]) {
+      const back = unproject(project(ll, SK_BOUNDS), SK_BOUNDS);
+      expect(back[0]).toBeCloseTo(ll[0], 2);
+      expect(back[1]).toBeCloseTo(ll[1], 2);
+    }
+    expect(unproject([0, 600], SK_BOUNDS)).toEqual(SK_BOUNDS[0]);
   });
   it('places Bratislava west of Košice', () => {
     const [xBa] = project([17.107, 48.148], SK_BOUNDS);
