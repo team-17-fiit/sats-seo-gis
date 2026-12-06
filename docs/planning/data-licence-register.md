@@ -32,7 +32,7 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `pusr` | Pamiatkový úrad SR – PAMIS WFS (pamiatkové rezervácie, zóny, UNESCO lokality) | CC-BY-4.0 | názov pamiatkového územia pri POI | `heritage_area` | ročne | ✅ `load_pusr` (T2-08) |
 | `team_curated` | Kurátorské dáta tímu (`data/seed/paths.json`, `peaks.geojson`) | CC-BY-4.0 | 7 trás, zastávky, vrcholy | `path`, `poi`, `poi_path` | priebežne | ✅ seed |
 | `openfreemap` | OpenFreeMap štýl „liberty“ (dlaždice z OSM) | ODbL-1.0 | podkladová mapa, kým nie je štýl nad vlastnou (T4-02) | – (runtime) | – | ✅ dočasné |
-| `protomaps` | Protomaps basemap – denný build planéty, výrez SR (`pmtiles extract`) | ODbL-1.0 (OSM) + PD (Natural Earth) | vlastná podkladová mapa (T4-01) | – (súbor `basemap.pmtiles`) | ručne, ~raz za šprint (workflow Basemap) | ✅ výrez, štýl v T4-02 |
+| `protomaps` | Protomaps basemap – denný build planéty, výrez SR (`pmtiles extract`) | ODbL-1.0 (OSM) + PD (Natural Earth) | vlastná podkladová mapa (T4-01) | – (súbor `basemap.pmtiles`) | mesačne a po zmene workflow Basemap (automaticky) | ✅ výrez, štýl v T4-02 |
 
 ## Odvodené exporty
 

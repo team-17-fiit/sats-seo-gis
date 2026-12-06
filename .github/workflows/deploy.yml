@@ -17,6 +17,11 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+  # nový výrez podkladovej mapy (T4-01) sa nasadí hneď, nie až pri ďalšom merge
+  workflow_run:
+    workflows: [ Basemap ]
+    types: [ completed ]
+    branches: [ main ]
 
 # GITHUB_TOKEN smie len čítať kód a nasadiť Pages, nič iné.
 permissions:
@@ -31,6 +36,8 @@ concurrency:
 
 jobs:
   build:
+    # po workflow Basemap len vtedy, keď výrez naozaj vyrobil (nie po PR odhade ani chybe)
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

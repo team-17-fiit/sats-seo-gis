@@ -9,19 +9,27 @@
 #   Deploy ho stiahne do /tiles/basemap.pmtiles (deploy.yml). Denné buildy Protomaps sa po čase mažú,
 #   preto si výrez držíme sami a obnovujeme ho ručne (napr. raz za šprint).
 #
-# Kedy beží:
-#   - ručne: Actions > Basemap > Run workflow (na main) – vyrobí a nahrá výrez,
+# Kedy beží (nič netreba spúšťať ručne):
+#   - po merge zmeny tohto súboru do main a raz mesačne (aktuálne OSM dáta) – vyrobí a nahrá výrez,
+#     potom sa sám spustí Deploy (deploy.yml, workflow_run) a mapu nasadí,
+#   - ručne: Actions > Basemap > Run workflow (napr. iný maxzoom alebo build),
 #   - v PR, ktorý mení tento súbor: len odhad veľkosti pre z12–z15 (--dry-run), nič nenahrá.
+# Zoom: najväčší z z12–z15, ktorého výrez sa zmestí do rozpočtu MAX_MB (pri ručnom behu sa dá zadať).
 # =============================================================================
 name: Basemap
 
 on:
+  push:
+    branches: [ main ]
+    paths: [ '.github/workflows/basemap.yml' ]
+  schedule:
+    - cron: '17 3 2 * *'   # 2. deň v mesiaci o 3:17 UTC
   workflow_dispatch:
     inputs:
       maxzoom:
-        description: 'Najväčší zoom výrezu (každý zoom navyše ~2× väčší súbor)'
-        default: '14'
-        required: true
+        description: 'Najväčší zoom výrezu; prázdne = najväčší, ktorý sa zmestí do rozpočtu'
+        default: ''
+        required: false
       build:
         description: 'Build Protomaps (YYYYMMDD); prázdne = najnovší dostupný'
         default: ''
@@ -67,24 +75,31 @@ jobs:
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
           pmtiles show "https://build.protomaps.com/$BUILD.pmtiles" | tee "$RUNNER_TEMP/show.txt"
 
-      - name: Odhad veľkosti výrezu (z12–z15)
+      - name: Odhad veľkosti výrezu (z12–z15) a výber zoomu
+        env:
+          WANTED: ${{ inputs.maxzoom }}
         run: |
           {
-            echo "### Podkladová mapa SR – odhad veľkosti (build $BUILD, bbox $BBOX)"
+            echo "### Podkladová mapa SR – odhad veľkosti (build $BUILD, bbox $BBOX, rozpočet $MAX_MB MB)"
             echo "| maxzoom | veľkosť |"
             echo "|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
+          best=''
           for z in 12 13 14 15; do
             size=$(pmtiles extract "https://build.protomaps.com/$BUILD.pmtiles" /dev/null \
               --bbox="$BBOX" --maxzoom=$z --dry-run 2>&1 | grep -o 'archive size of [0-9.]* [kMG]B' | sed 's/archive size of //')
-            echo "z$z: $size"
+            mb=$(echo "$size" | awk '{v=$1; u=$2; if (u=="kB") v/=1000; if (u=="GB") v*=1000; printf "%d", v}')
+            echo "z$z: $size (~${mb} MB)"
             echo "| $z | $size |" >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$mb" ] && [ "$mb" -le "$MAX_MB" ]; then best=$z; fi
           done
+          MAXZOOM=${WANTED:-$best}
+          test -n "$MAXZOOM" || { echo "::error::ani z12 sa nezmestí do $MAX_MB MB"; exit 1; }
+          echo "MAXZOOM=$MAXZOOM" >> "$GITHUB_ENV"
+          echo "Vybraný maxzoom: **$MAXZOOM**" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Výrez Slovenska
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          MAXZOOM: ${{ inputs.maxzoom }}
+        if: github.event_name != 'pull_request'
         run: |
           pmtiles extract "https://build.protomaps.com/$BUILD.pmtiles" basemap-sk.pmtiles \
             --bbox="$BBOX" --maxzoom="$MAXZOOM" --download-threads=4
@@ -101,7 +116,7 @@ jobs:
           EOF
 
       - name: Nahrať do GitHub Release `basemap`
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         run: |
           gh release view basemap --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create basemap --repo "$GITHUB_REPOSITORY" --title "Podkladová mapa SR (PMTiles)" \
@@ -109,4 +124,4 @@ jobs:
               --latest=false
           gh release upload basemap basemap-sk.pmtiles basemap-sk.json --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit basemap --repo "$GITHUB_REPOSITORY" \
-            --notes "Výrez Protomaps basemap pre Slovensko (T4-01): build $BUILD, z0–z${{ inputs.maxzoom }}, bbox $BBOX. Vyrába workflow Basemap, nasadzuje Deploy. © OpenStreetMap contributors (ODbL), Natural Earth, Protomaps."
+            --notes "Výrez Protomaps basemap pre Slovensko (T4-01): build $BUILD, z0–z$MAXZOOM, bbox $BBOX. Vyrába workflow Basemap, nasadzuje Deploy. © OpenStreetMap contributors (ODbL), Natural Earth, Protomaps."
