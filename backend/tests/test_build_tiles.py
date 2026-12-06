@@ -25,9 +25,18 @@ def test_licences_are_collected_from_all_layers(layers):
     assert licences(layers) == ["CC-BY-4.0", "ODbL-1.0"]
 
 
-def test_attribution_always_credits_openstreetmap():
-    assert attribution([]) == "© OpenStreetMap contributors"
-    assert "ODbL-1.0" in attribution(["ODbL-1.0"])
+def test_attribution_credits_each_licence_of_the_features():
+    both = attribution(["CC-BY-4.0", "ODbL-1.0"])
+    assert both.startswith('<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>')
+    assert both.endswith('SATS-SEO-GIS (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)')
+    # OSM len pri ODbL prvkoch; CC0 a PD atribúciu nevyžadujú
+    assert "OpenStreetMap" not in attribution(["CC-BY-4.0"])
+    assert attribution(["CC0-1.0", "PD"]) == ""
+
+
+def test_licence_outside_the_register_stops_the_build(layers, tmp_path):
+    with pytest.raises(ValueError, match="PROPRIETARY"):
+        build_command("tippecanoe", layers, tmp_path / "sats.pmtiles", ["ODbL-1.0", "PROPRIETARY"])
 
 
 def test_command_has_zoom_range_and_one_named_layer_per_file(layers, tmp_path):

@@ -1,11 +1,23 @@
-"""Export vrstiev pre dlaždice (T3-07): tvar GeoJSON prvkov bez DB + obsah marts.mart_tiles v DB."""
+"""Export vrstiev pre dlaždice (T3-07, T4-04): tvar GeoJSON prvkov, snapshot pre nasadenie, obsah mart_tiles v DB."""
 
+import gzip
 import json
 
 import psycopg
 import pytest
 
-from pipelines.export_tiles import LAYERS, MINZOOM, feature, write_layers
+from pipelines.export_tiles import (
+    LAYERS,
+    MANIFEST,
+    MINZOOM,
+    SNAPSHOT_DIR,
+    TILE_LICENCES,
+    SnapshotError,
+    feature,
+    read_snapshot,
+    write_layers,
+    write_snapshot,
+)
 
 POINT = {"type": "Point", "coordinates": [20.0883, 49.1795]}
 LINE = {"type": "LineString", "coordinates": [[17.1, 48.1], [17.2, 48.2]]}
@@ -58,49 +70,62 @@ def test_mart_tiles_holds_only_public_content(db_url):
         assert cur.fetchone()[0] == 0
 
 
-def test_static_rows_match_mart_shape():
-    from pipelines.export_tiles import static_rows
+# --- snapshot pre nasadenie (T4-04, T4-05) ---
 
-    paths = [
-        {
-            "slug": "cesta-marie",
-            "name_sk": "Cesta Márie",
-            "name_en": "Way of Mary",
-            "colour": "#1565c0",
-            "theme": "pilgrim",
-            "licence": "CC-BY-4.0",
-            "segments": [[[17.1, 48.1], [17.2, 48.2]], [[17.2, 48.2]]],
-        }
+ODBL = {"name": "Open Database License 1.0", "url": "https://opendatacommons.org/licenses/odbl/1-0/"}
+
+
+@pytest.fixture
+def layers_dir(tmp_path):
+    rows = [
+        ("paths", {"slug": "cesta-marie"}, "ODbL-1.0", None, json.dumps(LINE)),
+        ("pois", {"slug": "devin"}, "CC-BY-4.0", 1, json.dumps(POINT)),
+        ("pois", {"slug": "rysy"}, "ODbL-1.0", 2, json.dumps(POINT)),
     ]
-    pois = [
-        {
-            "slug": "devin",
-            "name_sk": "Devín",
-            "name_en": "Devín",
-            "category": "castle",
-            "tier": 1,
-            "unesco": False,
-            "lat": 48.17,
-            "lon": 16.98,
-            "licence": "CC-BY-4.0",
-        }
-    ]
-    rows = static_rows(paths, pois)
-    # segment s jediným bodom nie je čiara – vynechá sa
-    assert [r[0] for r in rows] == ["paths", "pois"]
-    layer, props, licence, tier, geojson = rows[0]
-    assert set(props) == {"slug", "name_sk", "name_en", "colour", "theme"} and tier is None
-    assert json.loads(geojson)["type"] == "LineString"
-    layer, props, licence, tier, geojson = rows[1]
-    assert set(props) == {"slug", "name_sk", "name_en", "category", "tier", "unesco"}
-    assert tier == 1 and json.loads(geojson)["coordinates"] == [16.98, 48.17]
-    assert feature(props, licence, tier, json.loads(geojson))["tippecanoe"] == {"minzoom": MINZOOM[1]}
+    src = tmp_path / "layers"
+    write_layers(rows, src)
+    return src
 
 
-def test_static_export_of_the_committed_web_data(tmp_path):
-    from pipelines.export_tiles import STATIC_DIR, static_rows
+def test_snapshot_round_trip_is_byte_identical(layers_dir, tmp_path):
+    snap, out = tmp_path / "snapshot", tmp_path / "out"
+    manifest = write_snapshot(layers_dir, snap, {"ODbL-1.0": ODBL}, "2026-12-04")
+    assert manifest["layers"]["pois"]["features"] == 2 and manifest["layers"]["paths"]["features"] == 1
+    assert manifest["licences"]["ODbL-1.0"] == {"features": 2, **ODBL}
+    assert manifest["licences"]["CC-BY-4.0"] == {"features": 1}
+    assert json.loads((snap / MANIFEST).read_text(encoding="utf-8")) == manifest
+    read_snapshot(snap, out)
+    for layer in LAYERS:
+        assert (out / f"{layer}.geojsonl").read_bytes() == (layers_dir / f"{layer}.geojsonl").read_bytes()
 
-    paths = json.loads((STATIC_DIR / "paths.json").read_text(encoding="utf-8"))
-    pois = json.loads((STATIC_DIR / "pois.json").read_text(encoding="utf-8"))
-    counts = write_layers(static_rows(paths, pois), tmp_path)
-    assert counts["paths"] > 0 and counts["pois"] == len(pois)
+
+def test_same_layers_give_the_same_snapshot_files(layers_dir, tmp_path):
+    write_snapshot(layers_dir, tmp_path / "a", {}, "2026-12-04")
+    write_snapshot(layers_dir, tmp_path / "b", {}, "2026-12-04")
+    for name in ["paths.geojsonl.gz", "pois.geojsonl.gz", MANIFEST]:
+        assert (tmp_path / "a" / name).read_bytes() == (tmp_path / "b" / name).read_bytes()
+
+
+def test_changed_snapshot_file_fails_the_checksum(layers_dir, tmp_path):
+    snap = tmp_path / "snapshot"
+    write_snapshot(layers_dir, snap, {}, "2026-12-04")
+    (snap / "pois.geojsonl.gz").write_bytes(gzip.compress(b"{}\n"))
+    with pytest.raises(SnapshotError, match="SHA256"):
+        read_snapshot(snap, tmp_path / "out")
+
+
+def test_licence_outside_the_register_never_reaches_the_snapshot(tmp_path):
+    src = tmp_path / "layers"
+    write_layers([("pois", {"slug": "partner"}, "PROPRIETARY", 3, json.dumps(POINT))], src)
+    with pytest.raises(SnapshotError, match="PROPRIETARY"):
+        write_snapshot(src, tmp_path / "snapshot", {}, "2026-12-04")
+    assert not (tmp_path / "snapshot").exists()
+
+
+def test_committed_snapshot_matches_its_manifest(tmp_path):
+    # snapshot v gite (make tiles-snapshot) je to, z čoho nasadenie robí dlaždice
+    manifest = read_snapshot(SNAPSHOT_DIR, tmp_path)
+    assert set(manifest["licences"]) <= TILE_LICENCES
+    for layer in LAYERS:
+        lines = (tmp_path / f"{layer}.geojsonl").read_text(encoding="utf-8").splitlines()
+        assert len(lines) == manifest["layers"][layer]["features"] > 0
