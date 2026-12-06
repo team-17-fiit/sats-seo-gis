@@ -144,7 +144,7 @@ function loadSw({ basePath = '', cachesInit = {}, network, openWindows = [] } = 
       this.cache = init.cache;
     }
   }
-  vm.runInNewContext(code, { self, caches, fetch, Request, Response, URL, Promise, Set, Math, JSON, console });
+  vm.runInNewContext(code, { self, caches, fetch, Request, Response, Headers, URL, Promise, Set, Math, JSON, Number, console });
   return { listeners, self, caches, fetch };
 }
 
@@ -200,8 +200,8 @@ describe('sw.js – inštalácia a aktivácia', () => {
 
 describe('sw.js – čo SW spracúva a čo nechá prehliadaču', () => {
   it.each([
-    ['dlaždice .pmtiles (T4-08)', '/tiles/sats.pmtiles', {}],
-    ['dlaždice .pmtiles s Range', '/tiles/sats.pmtiles', { headers: { range: 'bytes=0-16383' } }],
+    ['dlaždice .pmtiles bez Range (celý súbor, T4-08)', '/tiles/sats.pmtiles', {}],
+    ['dlaždice .pmtiles s otvoreným rozsahom', '/tiles/sats.pmtiles', { headers: { range: 'bytes=100-' } }],
     ['iná doména (OpenFreeMap)', 'https://tiles.openfreemap.org/styles/liberty', {}],
     ['POST', '/api/v1/x', { method: 'POST' }],
     ['iná požiadavka s Range', '/video.mp4', { headers: { range: 'bytes=0-' } }],
@@ -224,13 +224,13 @@ describe('sw.js – čo SW spracúva a čo nechá prehliadaču', () => {
     expect(other.respondWith).not.toHaveBeenCalled();
   });
 
-  it('podcesta GitHub Pages: dlaždice ani tam nespracuje, statické súbory áno', () => {
+  it('podcesta GitHub Pages: dlaždice s Range aj statické súbory spracuje', () => {
     const sw = loadSw({ basePath: '/sats-seo-gis' });
     const tiles = fetchEvent('/sats-seo-gis/tiles/sats.pmtiles', { headers: { range: 'bytes=0-1' } });
     const css = fetchEvent('/sats-seo-gis/_next/static/css/a1.css');
     sw.listeners.fetch(tiles);
     sw.listeners.fetch(css);
-    expect(tiles.respondWith).not.toHaveBeenCalled();
+    expect(tiles.respondWith).toHaveBeenCalled();
     expect(css.respondWith).toHaveBeenCalled();
   });
 });
@@ -437,5 +437,81 @@ describe('sw.js – statické súbory (cache-first)', () => {
     sw.listeners.fetch(e);
     await e.settled();
     expect(sw.caches.store.get('sats-static')?.size ?? 0).toBe(0);
+  });
+});
+
+describe('sw.js – dlaždice PMTiles (T4-08)', () => {
+  const TILES = '/tiles/sats.pmtiles';
+  const KEY = (r) => `${ORIGIN}${TILES}?sw-range=${r}`;
+  /** Server s Range: vráti 206 s Content-Range a ETag (ako GitHub Pages). */
+  const rangeServer = (etag = '"v1"') => async (req) => {
+    const range = req.headers?.get('range') ?? '';
+    const [, a, b] = /bytes=(\d+)-(\d+)/.exec(range) ?? [];
+    return new Response(`data ${a}-${b} ${etag}`, {
+      status: 206,
+      headers: { 'content-range': `bytes ${a}-${b}/1000000`, etag, 'content-type': 'application/octet-stream' },
+    });
+  };
+  const get = (sw, range) => {
+    const e = fetchEvent(TILES, { headers: { range: `bytes=${range}` } });
+    sw.listeners.fetch(e);
+    return e;
+  };
+
+  it('online: odpoveď 206 zo siete bez zmeny a kópia rozsahu v cache', async () => {
+    const sw = loadSw({ network: rangeServer() });
+    const res = await get(sw, '0-16383').settled();
+    expect(res.status).toBe(206);
+    expect(await res.text()).toBe('data 0-16383 "v1"');
+    const saved = sw.caches.store.get('sats-tiles-v1').get(KEY('0-16383'));
+    expect(saved.status).toBe(200); // Cache API 206 neprijme
+    expect(saved.headers.get('content-range')).toBe('bytes 0-16383/1000000');
+  });
+
+  it('bez siete: uložený rozsah ako 206 s pôvodným Content-Range a ETag', async () => {
+    let online = true;
+    const server = rangeServer();
+    const sw = loadSw({ network: async (r) => { if (!online) throw new TypeError('Failed to fetch'); return server(r); } });
+    await get(sw, '16384-20000').settled();
+    online = false;
+    const res = await get(sw, '16384-20000').settled();
+    expect(res.status).toBe(206);
+    expect(res.headers.get('content-range')).toBe('bytes 16384-20000/1000000');
+    expect(res.headers.get('etag')).toBe('"v1"');
+    expect(await res.text()).toBe('data 16384-20000 "v1"');
+  });
+
+  it('bez siete a bez uloženého rozsahu: rovnaká chyba ako bez SW', async () => {
+    const sw = loadSw({ network: offlineNetwork });
+    await expect(get(sw, '0-16383').settled()).rejects.toThrow('Failed to fetch');
+  });
+
+  it('nové nasadenie (iný ETag) zmaže kúsky starého súboru', async () => {
+    let etag = '"v1"';
+    const sw = loadSw({ network: async (r) => rangeServer(etag)(r) });
+    await get(sw, '0-16383').settled();
+    await get(sw, '16384-20000').settled();
+    etag = '"v2"';
+    await get(sw, '0-16383').settled();
+    const cache = sw.caches.store.get('sats-tiles-v1');
+    expect([...cache.keys()]).toEqual([KEY('0-16383')]);
+    expect(cache.get(KEY('0-16383')).headers.get('etag')).toBe('"v2"');
+  });
+
+  it('server bez podpory Range (200, celý súbor) – vráti sa, ale neuloží', async () => {
+    const sw = loadSw({ network: async () => new Response('cely subor', { status: 200 }) });
+    const res = await get(sw, '0-16383').settled();
+    expect(res.status).toBe(200);
+    expect(sw.caches.store.get('sats-tiles-v1')?.size ?? 0).toBe(0);
+  });
+
+  it('najviac 400 kúskov; najstaršie sa zmažú', async () => {
+    const entries = Array.from({ length: 400 }, (_, i) => [KEY(`${i * 10}-${i * 10 + 9}`), new Response('x', { headers: { etag: '"v1"' } })]);
+    const sw = loadSw({ network: rangeServer(), cachesInit: { 'sats-tiles-v1': entries } });
+    await get(sw, '999000-999999').settled();
+    const keys = [...sw.caches.store.get('sats-tiles-v1').keys()];
+    expect(keys).toHaveLength(400);
+    expect(keys[0]).toBe(KEY('10-19'));
+    expect(keys.at(-1)).toBe(KEY('999000-999999'));
   });
 });
