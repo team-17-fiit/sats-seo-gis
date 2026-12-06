@@ -1,5 +1,5 @@
 // =============================================================================
-// Service worker SATS-SEO-GIS (T4-06, S4-3, ADR-0002)
+// Service worker SATS-SEO-GIS (T4-06, T4-07, S4-3, ADR-0002)
 // -----------------------------------------------------------------------------
 // Toto je ŠABLÓNA. Po `next build` z nej scripts/build-sw.mjs vyrobí out/sw.js a doplní:
 //   __SW_VERSION__  hash obsahu precache (SW sa preinštaluje, len keď sa naozaj niečo zmenilo)
@@ -9,9 +9,11 @@
 //
 // Čo spracúva (všetko ostatné ide priamo na sieť, SW sa do toho nemieša):
 //   1. .pmtiles (vlastné dlaždice)   -> handleTilesRequest(): zatiaľ sieť bez zmeny,    T4-08 (Vrábel)
-//   2. navigácia (HTML stránky)      -> sieť, bez siete offline stránka,                T4-07 (Kristín) pridá cache stránok
-//   3. /_next/static/ (CSS, JS)      -> cache-first (súbory majú hash v názve, nemenia sa)
-//   4. ostatné súbory z precache     -> cache-first (ikony offline stránky)
+//   2. navigácia (HTML stránky)      -> sieť a uložiť; bez siete uložená stránka, inak offline stránka (T4-07)
+//   3. /geo/*.json (geometrie trás)  -> sieť a uložiť; bez siete uložená kópia (T4-07)
+//   4. /_next/static/ (CSS, JS)      -> cache-first (súbory majú hash v názve, nemenia sa)
+//   5. ostatné súbory z precache     -> cache-first (ikony offline stránky)
+// Ukladá sa len to, čo návštevník naozaj otvoril – nič sa nesťahuje vopred (rozhodnutie pre T4-07).
 // Nespracúva: iné metódy ako GET, iné domény (OpenFreeMap, Wikimedia, API), požiadavky s Range.
 //
 // Núdzové vypnutie (keby SW v produkcii robil problémy): konštanty VERSION, BASE a PRECACHE nechať
@@ -31,8 +33,13 @@ const PRECACHED = new Set(PRECACHE);
 // Názvy cache. Všetky začínajú "sats-", activate maže len naše staré cache, nie cudzie.
 const SHELL_CACHE = `sats-shell-${VERSION}`; // offline stránka a to, čo k nej patrí (mení sa s verziou)
 const STATIC_CACHE = 'sats-static'; // /_next/static/ – názvy s hashom, preto platia aj naprieč verziami
+const PAGES_CACHE = 'sats-pages'; // navštívené stránky (T4-07) – ostávajú aj po novom nasadení
+const DATA_CACHE = 'sats-data'; // geometrie trás /geo/*.json, ktoré návštevník otvoril na mape (T4-07)
 const TILES_CACHE = 'sats-tiles-v1'; // vlastné dlaždice PMTiles – patrí T4-08, activate ju nemaže
-const STATIC_MAX_ENTRIES = 120; // strop pre sats-static, aby po mnohých nasadeniach nerástla donekonečna
+// Stropy počtu záznamov (najstaršie sa zmažú), aby cache po mnohých návštevách a nasadeniach nerástli donekonečna.
+const STATIC_MAX_ENTRIES = 120;
+const PAGES_MAX_ENTRIES = 60; // stránka má ~5–15 kB (gzip) -> najviac rádovo 1 MB
+const DATA_MAX_ENTRIES = 30; // geometria trasy má desiatky kB
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -50,16 +57,38 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL_CACHE, STATIC_CACHE, TILES_CACHE]);
+      const keep = new Set([SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, DATA_CACHE, TILES_CACHE]);
       const names = await caches.keys();
       await Promise.all(names.filter((n) => n.startsWith('sats-') && !keep.has(n)).map((n) => caches.delete(n)));
       await trimCache(STATIC_CACHE, STATIC_MAX_ENTRIES);
       // Navigation preload: prehliadač stiahne stránku súbežne so štartom SW, navigácia sa nespomalí.
       if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
       await self.clients.claim();
+      await saveOpenPages();
     })(),
   );
 });
+
+/**
+ * Stránka, na ktorej sa SW zaregistroval (napr. trasa, kam návštevník prišiel z Google), išla ešte mimo SW,
+ * takže sa neuložila. Po aktivácii ju (a ďalšie otvorené karty webu) uložíme – raz, pár kB na stránku.
+ */
+async function saveOpenPages() {
+  const windows = await self.clients.matchAll({ type: 'window' });
+  await Promise.all(
+    windows.map(async ({ url }) => {
+      if (new URL(url).origin !== self.location.origin) return;
+      const key = pageKey(url);
+      if (await caches.match(key, { cacheName: PAGES_CACHE })) return;
+      try {
+        const response = await fetch(key);
+        if (isSavablePage(response, key)) await savePage(key, response);
+      } catch {
+        // bez siete nevadí – stránka sa uloží pri ďalšej návšteve
+      }
+    }),
+  );
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -90,13 +119,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Statické súbory Next.js s hashom v názve
+  // 3. Dáta JSON, ktoré stránky sťahujú za behu (geometria trasy po kliknutí na mapu)
+  if (url.pathname.startsWith(`${BASE}/geo/`) && url.pathname.endsWith('.json')) {
+    event.respondWith(networkFirst(event, DATA_CACHE, DATA_MAX_ENTRIES));
+    return;
+  }
+
+  // 4. Statické súbory Next.js s hashom v názve
   if (url.pathname.startsWith(`${BASE}/_next/static/`)) {
     event.respondWith(cacheFirst(event, STATIC_CACHE));
     return;
   }
 
-  // 4. Ostatné súbory offline stránky (ikony)
+  // 5. Ostatné súbory offline stránky (ikony)
   if (PRECACHED.has(url.pathname + url.search)) {
     event.respondWith(cacheFirst(event, SHELL_CACHE));
   }
@@ -132,20 +167,94 @@ function handleTilesRequest(_event) {
 
 // ----------------------------------------------------------------------------- 2. Stránky (T4-06, T4-07)
 
-/** Sieť; keď nie je pripojenie, offline stránka. Chyba servera (404, 500) sa vráti tak, ako je. */
+/**
+ * Sieť (vždy čerstvá stránka) a kópia do PAGES_CACHE. Bez siete uložená kópia, a keď stránku návštevník
+ * ešte neotvoril, offline stránka. Chyba servera (404, 500) sa vráti tak, ako je, a neukladá sa.
+ */
 async function handleNavigation(event) {
+  const key = pageKey(event.request.url);
   try {
-    const preloaded = await event.preloadResponse;
-    if (preloaded) return preloaded;
-    return await fetch(event.request);
+    const response = (await event.preloadResponse) ?? (await fetch(event.request));
+    if (isSavablePage(response, key)) event.waitUntil(savePage(key, response.clone()));
+    return response;
   } catch {
-    // T4-07: pred offline stránkou sa tu pozrieť do cache navštívených stránok trás.
+    const saved = await caches.match(key, { cacheName: PAGES_CACHE });
+    if (saved) return saved;
     const offline = await caches.match(OFFLINE_URL, { cacheName: SHELL_CACHE });
     return offline ?? Response.error();
   }
 }
 
-// ----------------------------------------------------------------------------- 3. Statické súbory
+/** Kľúč stránky v cache: bez query a #, aby /trasy/?x=1 a /trasy/ boli jedna stránka. */
+function pageKey(href) {
+  const url = new URL(href);
+  return `${url.origin}${url.pathname}`;
+}
+
+/** Ukladá sa len úspešná HTML stránka webu – nie 404, presmerovanie ani samotná offline stránka. */
+function isSavablePage(response, key) {
+  return (
+    response.ok &&
+    !response.redirected &&
+    (response.headers.get('content-type') ?? '').includes('text/html') &&
+    new URL(key).pathname !== OFFLINE_URL
+  );
+}
+
+/**
+ * Uloží stránku a CSS/JS z _next/static, ktoré potrebuje. Bez nich by Next.js offline namiesto stránky
+ * ukázal chybu – stáva sa to pri stránke, ktorej súbory sa načítali ešte pred zapnutím SW, alebo keď ich
+ * medzitým vytlačil strop STATIC_MAX_ENTRIES. Súbory väčšinou prídu z HTTP cache prehliadača, nie zo siete.
+ */
+async function savePage(key, response) {
+  const html = await response.clone().text();
+  await saveAndTrim(PAGES_CACHE, key, response, PAGES_MAX_ENTRIES);
+  const cache = await caches.open(STATIC_CACHE);
+  await Promise.all(
+    pageAssets(html).map(async (url) => {
+      if (await caches.match(url)) return;
+      const asset = await fetch(url).catch(() => null);
+      if (asset?.ok) await cache.put(url, asset);
+    }),
+  );
+  await trimCache(STATIC_CACHE, STATIC_MAX_ENTRIES);
+}
+
+/** CSS a JS z _next/static v HTML stránky (bez <script nomodule> – polyfilly moderný prehliadač nesťahuje). */
+function pageAssets(html) {
+  const urls = new Set();
+  for (const [tag] of html.matchAll(/<(?:link|script)\b[^>]*>/gi)) {
+    if (/\snomodule\b/i.test(tag)) continue;
+    const url = tag.match(/\s(?:href|src)="([^"]+)"/)?.[1];
+    if (url?.startsWith(`${BASE}/_next/static/`) && /\.(css|js)$/.test(url)) urls.add(url);
+  }
+  return [...urls];
+}
+
+// ----------------------------------------------------------------------------- 3. Dáta JSON (T4-07)
+
+/** Sieť a kópia do cache; bez siete uložená kópia, inak rovnaká chyba ako bez SW. */
+async function networkFirst(event, cacheName, max) {
+  const { request } = event;
+  try {
+    const response = await fetch(request);
+    if (response.ok) event.waitUntil(saveAndTrim(cacheName, request.url, response.clone(), max));
+    return response;
+  } catch (err) {
+    const saved = await caches.match(request.url, { cacheName });
+    if (saved) return saved;
+    throw err;
+  }
+}
+
+/** Uloží odpoveď a nechá v cache najviac `max` záznamov. */
+async function saveAndTrim(cacheName, key, response, max) {
+  const cache = await caches.open(cacheName);
+  await cache.put(key, response);
+  await trimCache(cacheName, max);
+}
+
+// ----------------------------------------------------------------------------- 4. Statické súbory
 
 /** Cache-first: z cache, inak zo siete a uložiť (len úspešné odpovede; sem chodí len vlastný server). */
 async function cacheFirst(event, cacheName) {

@@ -1,10 +1,11 @@
 // =============================================================================
-// Service worker a offline stránka (T4-06 / S4-3, K11, ADR-0002) – skutočný prehliadač.
+// Service worker, offline stránka a navštívené stránky offline (T4-06, T4-07 / S4-3, K11, ADR-0002).
 // -----------------------------------------------------------------------------
 // - SW sa zaregistruje až po načítaní stránky a prevezme ju (clients.claim),
 // - bez pripojenia: stránka, ktorá nie je v cache, ukáže offline stránku (adresa ostane),
 //   bez chýb v konzole a s funkčnými štýlmi (CSS je v precache),
 // - po obnovení pripojenia sa stránka načíta normálne,
+// - navštívené stránky (aj tá, kde sa SW zaregistroval) a geometrie trás fungujú bez pripojenia (T4-07),
 // - .pmtiles (vlastné dlaždice) SW nespracúva – ostávajú na T4-08,
 // - statické súbory z _next/static obsluhuje SW (cache-first).
 // Unit testy logiky SW (aj s podcestou GitHub Pages): scripts/build-sw.test.mjs.
@@ -65,6 +66,48 @@ test('bez pripojenia: klik na odkaz (navigácia v Next.js) skončí na offline s
   await page.locator('a[href="/trasy/"]').first().click();
   await expect(page.locator('h1')).toHaveText('Ste offline');
   expect(new URL(page.url()).pathname).toBe('/trasy/');
+});
+
+// ----------------------------------------------------------------------------- T4-07: navštívené stránky
+
+test('stránka, kde návštevník prišiel (napr. z Google), funguje aj bez pripojenia', async ({ page, context }) => {
+  await openControlled(page, '/trasy/cesta-marie/');
+  // SW ju po aktivácii uloží na pozadí – počkáme, kým je v cache
+  await page.waitForFunction(async () => !!(await caches.match(location.href, { cacheName: 'sats-pages' })));
+  const h1 = await page.locator('h1').textContent();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('h1')).toHaveText(h1 ?? '');
+  await expect(page.locator('h1')).not.toHaveText('Ste offline');
+});
+
+test('bez pripojenia: navštívená stránka sa ukáže aj po kliknutí na odkaz, nenavštívená je offline stránka', async ({ page, context }) => {
+  await openControlled(page);
+  await page.goto('/trasy/', { waitUntil: 'load' }); // navštívená online -> uloží sa
+  const h1 = await page.locator('h1').textContent();
+  await page.goto('/', { waitUntil: 'load' });
+  const errors = collectErrors(page);
+  await context.setOffline(true);
+  await page.locator('a[href="/trasy/"]').first().click();
+  await page.waitForURL((url) => url.pathname === '/trasy/');
+  await expect(page.locator('h1')).toHaveText(h1 ?? '');
+  await page.goto('/vrcholy/rysy/');
+  await expect(page.locator('h1')).toHaveText('Ste offline');
+  expect(errors.filter((e) => !e.includes('Failed to fetch') && !e.includes('ERR_INTERNET_DISCONNECTED'))).toEqual([]);
+});
+
+test('geometria trasy (/geo/…json) otvorená online je dostupná aj bez pripojenia', async ({ page, context }) => {
+  await openControlled(page);
+  const load = () => page.evaluate(async () => {
+    const res = await fetch('/geo/trasy/cesta-marie.json');
+    return { ok: res.ok, type: (await res.json()).type };
+  });
+  const online = await load();
+  expect(online.ok).toBe(true);
+  await context.setOffline(true);
+  expect(await load()).toEqual(online);
+  // geometria, ktorú návštevník neotvoril, offline nie je – fetch zlyhá ako bez SW
+  expect(await page.evaluate(() => fetch('/geo/trasy/hlavna-os.json').then(() => 'ok', () => 'chyba'))).toBe('chyba');
 });
 
 test('po obnovení pripojenia sa stránka načíta normálne', async ({ page, context }) => {
