@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "source": "team_curated",
+    "licence": "CC-BY-4.0",
+    "note": "Názvy 8 krajov SR podľa kódu ISO 3166-2 (Natural Earth ich má neúplné: 'Prešov', 'Trenciansky'). Hranice krajov sú z Natural Earth (PD, canonical.admin_area). Číta ich API (/api/v1/regions, T4-16)."
+  },
+  "regions": [
+    {"code": "SK-BC", "name_sk": "Banskobystrický kraj", "name_en": "Banská Bystrica Region"},
+    {"code": "SK-BL", "name_sk": "Bratislavský kraj", "name_en": "Bratislava Region"},
+    {"code": "SK-KI", "name_sk": "Košický kraj", "name_en": "Košice Region"},
+    {"code": "SK-NI", "name_sk": "Nitriansky kraj", "name_en": "Nitra Region"},
+    {"code": "SK-PV", "name_sk": "Prešovský kraj", "name_en": "Prešov Region"},
+    {"code": "SK-TA", "name_sk": "Trnavský kraj", "name_en": "Trnava Region"},
+    {"code": "SK-TC", "name_sk": "Trenčiansky kraj", "name_en": "Trenčín Region"},
+    {"code": "SK-ZI", "name_sk": "Žilinský kraj", "name_en": "Žilina Region"}
+  ]
+}

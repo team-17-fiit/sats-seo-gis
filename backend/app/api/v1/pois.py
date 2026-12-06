@@ -22,20 +22,25 @@ def _parse_near(near: str) -> tuple[float, float]:
 @router.get(
     "",
     response_model=list[PoiNear] | list[Poi],
-    summary="POI – zoznam alebo POI v okolí bodu (?near=lat,lon&r=2000)",
+    summary="POI – vyhľadávanie (?q=&category=&region=) alebo POI v okolí bodu (?near=lat,lon&r=2000)",
 )
 def list_pois(
     repo: Repo,
     near: Annotated[str | None, Query(description="lat,lon v WGS84")] = None,
     r: Annotated[float, Query(gt=0, le=50_000, description="polomer v metroch")] = 2000,
+    q: Annotated[
+        str | None, Query(min_length=2, max_length=100, description="časť názvu SK alebo EN, aj bez diakritiky")
+    ] = None,
     category: str | None = None,
+    region: Annotated[str | None, Query(pattern=r"^SK-[A-Z]{2}$", description="kraj, napr. SK-ZI (/regions)")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ):
     if near:
+        if q or region:
+            raise HTTPException(status_code=422, detail="near sa nedá kombinovať s q ani region")
         lat, lon = _parse_near(near)
-        hits = repo.pois_near(lat, lon, r, limit)
-        return [h for h in hits if category in (None, h.category)]
-    return repo.list_pois(category, limit)
+        return repo.pois_near(lat, lon, r, limit, category)
+    return repo.list_pois(category, limit, q=q, region=region)
 
 
 @router.get("/{slug}", response_model=Poi, summary="Detail POI")

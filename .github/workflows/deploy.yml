@@ -64,7 +64,8 @@ jobs:
       - name: Install
         run: npm ci
 
-      # Vlastné vektorové dlaždice (T3-09): trasy a miesta z exportu webu -> app/public/tiles/sats.pmtiles.
+      # Vlastné vektorové dlaždice (T3-09, T4-04): trasy a všetky schválené miesta zo snapshotu DB
+      # (data/snapshot/tiles, `make export`) -> app/public/tiles/sats.pmtiles.
       # tippecanoe nie je v apt, zostaví sa zo zdrojov raz a potom sa berie z cache.
       - uses: actions/setup-python@v5
         with:
@@ -90,10 +91,12 @@ jobs:
         working-directory: backend
         run: |
           export TIPPECANOE="$HOME/tippecanoe/tippecanoe"
-          python -m pipelines.export_tiles --from-static
+          python -m pipelines.export_tiles --from-snapshot
           python -m pipelines.build_tiles
           mkdir -p ../app/public/tiles
           cp ../data/processed/tiles/sats.pmtiles ../app/public/tiles/
+          # manifest snapshotu (dátum, SHA256, licencie) ide verejne vedľa dlaždíc – kontrolný súčet dát nasadenia
+          cp ../data/snapshot/tiles/manifest.json ../app/public/tiles/
           echo "NEXT_PUBLIC_TILES=1" >> "$GITHUB_ENV"
 
       - name: Build (statický export)

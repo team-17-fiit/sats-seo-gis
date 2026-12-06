@@ -21,7 +21,7 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `source.code` | Zdroj | Licencia | Použitie | Tabuľky | Aktualizácia | Stav |
 |---|---|---|---|---|---|---|
 | `osm` | OpenStreetMap – Geofabrik extrakt SR | ODbL-1.0 | POI, trasy `route=*`, geometria | `staging.osm_poi`, `staging.osm_route` | týždenne | ✅ ingest skript |
-| `naturalearth` | Natural Earth 1:10m admin 0/1 | PD | hranica SR, kraje (rozsah pre validáciu) | `admin_area` | pri zmene | ✅ ingest skript |
+| `naturalearth` | Natural Earth 1:10m admin 0/1 | PD | hranica SR, kraje (rozsah pre validáciu, kraj miesta pre vyhľadávanie v API – T4-16) | `admin_area`, `marts.mart_search` | pri zmene | ✅ ingest skript |
 | `geonames` | GeoNames dump `SK` | CC-BY-4.0 | sídla, georeferencie, vyhľadávanie | `geonames_place` | štvrťročne | ✅ ingest skript |
 | `rurallure_ds1` | rurAllure DS1 – POI pútnických trás | CC-BY-4.0 ✓ | doplnkové POI (pilot B) | `staging.rurallure_ds1` | pri zmene | ✅ import (fixture), licencia overená |
 | `rurallure_ds6` | rurAllure DS6 – GPX/GeoJSON trasy | CC-BY-4.0 ✓ | geometria pútnických trás | `staging.rurallure_ds6` | pri zmene | ✅ import (fixture), licencia overená |
@@ -32,6 +32,12 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `pusr` | Pamiatkový úrad SR – PAMIS WFS (pamiatkové rezervácie, zóny, UNESCO lokality) | CC-BY-4.0 | názov pamiatkového územia pri POI | `heritage_area` | ročne | ✅ `load_pusr` (T2-08) |
 | `team_curated` | Kurátorské dáta tímu (`data/seed/paths.json`, `peaks.geojson`) | CC-BY-4.0 | 7 trás, zastávky, vrcholy | `path`, `poi`, `poi_path` | priebežne | ✅ seed |
 | `openfreemap` | OpenFreeMap štýl „liberty“ (dlaždice z OSM) | ODbL-1.0 | podkladová mapa do 3-3Z | – (runtime) | – | ✅ dočasné |
+
+## Odvodené exporty
+
+| Export | Obsah | Licencia | Atribúcia | Kde |
+|---|---|---|---|---|
+| `sats.pmtiles` | vrstvy `paths` (úseky trás po sieti OSM) a `pois` (všetky schválené miesta) z `marts.mart_tiles` | **ODbL-1.0** (odvodené z OSM, share-alike), kurátorské miesta tímu CC-BY-4.0 | „© OpenStreetMap contributors“ · „SATS-SEO-GIS (CC BY 4.0)“ v metadátach dlaždíc → pätička mapy | snapshot `data/snapshot/tiles/` (manifest s licenciami a SHA256), web `/tiles/` (T4-04, T4-05) |
 
 ✓ = licencia overená na Zenodo zázname 2026-11-04 (T1-17): DS1 aj DS6 sú v zázname
 [10.5281/zenodo.7611876](https://doi.org/10.5281/zenodo.7611876) (v2.0) pod **CC BY 4.0**; DOI, autori a text
@@ -51,3 +57,4 @@ atribúcie sú v [`data/SOURCES.md`](../../data/SOURCES.md). Riadky z DS1/DS6 os
 | 2026-10-30 | založenie registra, 9 zdrojov, 5 licencií | tím |
 | 2026-11-04 | `wikidata` importovaná (S2-3); `sopsr` a `pusr` (obe CC-BY-4.0) pridané (T2-08) | Leon Rado |
 | 2026-11-17 | `wikimedia_commons`: autor a licencia každého obrázka POI (T3-12) | Leon Rado |
+| 2026-12-04 | odvodený export `sats.pmtiles` zo snapshotu DB, licenčná brána a atribúcia v dlaždiciach (T4-04, T4-05) | Leon Rado |

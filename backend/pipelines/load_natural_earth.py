@@ -48,7 +48,10 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.fixture:
-        inputs = [(FIXTURES_DIR / "naturalearth" / "admin_sample.geojson", 0)]
+        inputs = [
+            (FIXTURES_DIR / "naturalearth" / "admin_sample.geojson", 0),
+            (FIXTURES_DIR / "naturalearth" / "admin1_sk.geojson", 1),
+        ]
     else:
         inputs = [
             (RAW_DIR / "ne_10m_admin_0_countries.geojson", 0),

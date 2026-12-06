@@ -42,6 +42,11 @@ Overené 2026-11-04 cez Zenodo API.
   Parser `load_rurallure.parse_ds1` zatiaľ číta len prvý hárok – import plného súboru je samostatná úloha;
   dovtedy importy bežia nad vzorkami v `data/fixtures/`.
 
+## Snapshot pre dlaždice
+
+Nasadenie nemá DB, dlaždice robí zo snapshotu `data/snapshot/tiles/` (`make export`). Dátum, SHA256 súborov,
+počty prvkov a licencie sú v `data/snapshot/tiles/manifest.json`; nasadenie ho zverejní ako `/tiles/manifest.json`.
+
 ## Overené SHA256 (dataset freeze)
 
 | Súbor | SHA256 | Dátum |

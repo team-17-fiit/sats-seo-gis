@@ -18,7 +18,8 @@ export const DEFAULT_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 let pmtilesRegistered = false;
 function registerPmtiles(): void {
   if (pmtilesRegistered) return;
-  maplibregl.addProtocol('pmtiles', new Protocol().tile);
+  // metadata: true – TileJSON nesie aj atribúciu z archívu (licencie prvkov, T4-05), MapLibre ju dá do pätičky mapy
+  maplibregl.addProtocol('pmtiles', new Protocol({ metadata: true }).tile);
   pmtilesRegistered = true;
 }
 
