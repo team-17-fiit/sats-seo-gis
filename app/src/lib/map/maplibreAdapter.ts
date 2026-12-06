@@ -162,15 +162,23 @@ export class MapLibreAdapter implements MapAdapter {
     const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
     const pathsId = `${spec.id}-paths`;
     const poisId = `${spec.id}-pois`;
-    map.addLayer({ id: `${pathsId}-casing`, type: 'line', source: spec.id, 'source-layer': 'paths', layout,
-      paint: { 'line-color': '#fff', 'line-width': 6 } });
-    map.addLayer({ id: pathsId, type: 'line', source: spec.id, 'source-layer': 'paths', layout,
-      paint: { 'line-color': ['coalesce', ['get', 'colour'], spec.color], 'line-width': 3 } });
+    const drawPaths = spec.paths === undefined || spec.paths.length > 0;
+    // len vybrané trasy (stránka miesta: trasy cez miesto); bez výberu všetky
+    const only = spec.paths?.length
+      ? { filter: ['in', ['get', 'slug'], ['literal', [...spec.paths]]] as maplibregl.ExpressionSpecification }
+      : {};
+    if (drawPaths) {
+      map.addLayer({ id: `${pathsId}-casing`, type: 'line', source: spec.id, 'source-layer': 'paths', layout, ...only,
+        paint: { 'line-color': '#fff', 'line-width': 6 } });
+      map.addLayer({ id: pathsId, type: 'line', source: spec.id, 'source-layer': 'paths', layout, ...only,
+        paint: { 'line-color': ['coalesce', ['get', 'colour'], spec.color], 'line-width': 3 } });
+    }
     map.addLayer({
       id: poisId,
       type: 'circle',
       source: spec.id,
       'source-layer': 'pois',
+      ...(spec.poisMinZoom !== undefined && { minzoom: spec.poisMinZoom }),
       paint: {
         'circle-radius': ['case', ['==', ['get', 'tier'], 1], 6, 4],
         // farba podľa skupiny kategórie (T3-10, lib/map/style.ts)
@@ -180,8 +188,9 @@ export class MapLibreAdapter implements MapAdapter {
       },
     });
 
-    this.interactiveLayers.push(pathsId, poisId);
-    for (const id of [pathsId, poisId]) {
+    const tileLayers = drawPaths ? [pathsId, poisId] : [poisId];
+    this.interactiveLayers.push(...tileLayers);
+    for (const id of tileLayers) {
       map.on('click', id, (e) => {
         const props = e.features?.[0]?.properties as { slug?: string; name_sk?: string; name_en?: string } | undefined;
         if (!props) return;

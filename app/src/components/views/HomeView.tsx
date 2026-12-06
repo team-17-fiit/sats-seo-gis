@@ -11,6 +11,7 @@ import { alternatesFor, mapTexts, pagePath, T, type Locale } from '@/lib/i18n';
 import { socialMetadata } from '@/lib/og';
 import type { FeatureCollection, PointFeature } from '@/lib/map';
 import { PEAK_COLOR, POI_GROUPS } from '@/lib/map/style';
+import { surroundingsLayers } from '@/lib/map/surroundings';
 import { getPaths, trailName } from '@/lib/paths';
 import { getPeaks } from '@/lib/peaks';
 
@@ -60,7 +61,7 @@ export default function HomeView({ locale }: { locale: Locale }) {
             label={t.peaksMap}
             layers={[
               // trasy a miesta z vlastných dlaždíc (T3-09) pod vrcholmi, len ak ich nasadenie vyrobilo
-              ...(TILES_URL ? [{ id: 'sats', kind: 'tiles' as const, url: TILES_URL, color: '#1f4d3a' }] : []),
+              ...surroundingsLayers(TILES_URL),
               { id: 'peaks', kind: 'points', color: PEAK_COLOR, data: peakLayer, cluster: true },
             ]}
             // legenda (T3-10): vrcholy vždy; trasy (farba čiary), skupiny miest a UNESCO len keď mapa

@@ -5,7 +5,8 @@ import Link from 'next/link';
 import CommonsPhoto from '@/components/CommonsPhoto';
 import JsonLd from '@/components/JsonLd';
 import LangSwitch from '@/components/LangSwitch';
-import { poiGroupOf } from '@/lib/map/style';
+import { POI_GROUPS, poiGroupOf } from '@/lib/map/style';
+import { SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
 import MapLoader from '@/components/MapLoader';
 import NearbyPois from '@/components/NearbyPois';
 import PlaceTabs from '@/components/PlaceTabs';
@@ -17,7 +18,7 @@ import { socialMetadata } from '@/lib/og';
 import { breadcrumbJsonLd, placeCrumbs } from '@/lib/breadcrumbs';
 import { getPath, trailName } from '@/lib/paths';
 import { categoryLabel, getPoi, poiDescription, poiImage, poiJsonLd, poiName, poiStory, poiToGeoJSON, type Poi } from '@/lib/pois';
-import { SITE_URL } from '@/lib/site';
+import { SITE_URL, TILES_URL } from '@/lib/site';
 import { SOURCES, type SourceCode } from '@/lib/sources';
 
 function pathsOf(p: Poi, locale: Locale) {
@@ -110,9 +111,21 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
           label={t.placeMap(name)}
           center={[p.lon, p.lat]}
           zoom={13}
-          layers={[{ id: 'poi', kind: 'points', color: poiGroupOf(p.category).color, data: poiToGeoJSON(p, locale) }]}
-          // legenda (T3-10): farba bodu = skupina kategórie, rovnaká ako na úvodnej mape a pri trasách
-          legend={[{ label: t.legendGroups[poiGroupOf(p.category).id], color: poiGroupOf(p.category).color, kind: 'point' as const }]}
+          layers={[
+            // okolie z dlaždíc (T4-03): trasy cez miesto a ďalšie miesta v okolí, pod bodom stránky
+            ...surroundingsLayers(TILES_URL, { paths: p.paths, poisMinZoom: SURROUNDINGS_MIN_ZOOM }),
+            { id: 'poi', kind: 'points', color: poiGroupOf(p.category).color, data: poiToGeoJSON(p, locale) },
+          ]}
+          // legenda (T3-10): farba bodu = skupina kategórie, rovnaká ako na úvodnej mape a pri trasách;
+          // s dlaždicami aj trasy cez miesto a všetky skupiny miest v okolí
+          legend={
+            TILES_URL
+              ? [
+                  ...paths.map((x) => ({ label: x.name_sk, color: x.colour })),
+                  ...POI_GROUPS.map((g) => ({ label: t.legendGroups[g.id], color: g.color, kind: 'point' as const })),
+                ]
+              : [{ label: t.legendGroups[poiGroupOf(p.category).id], color: poiGroupOf(p.category).color, kind: 'point' as const }]
+          }
         />
       </section>
 

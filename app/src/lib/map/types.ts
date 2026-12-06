@@ -35,7 +35,22 @@ export type ClusterSpec = boolean | { radius?: number; maxZoom?: number };
  * a `pois` (miesta, `tier` 1–3, `unesco`). `url` je cesta k súboru .pmtiles na tom istom webe.
  * Vlastnosti prvkov sú rovnaké ako v marts.mart_tiles (migrácia 010).
  */
-export type TilesLayerSpec = { id: string; kind: 'tiles'; url: string; color: string };
+export type TilesLayerSpec = {
+  id: string;
+  kind: 'tiles';
+  url: string;
+  color: string;
+  /**
+   * Ktoré trasy z vrstvy `paths` kresliť (slugy, T4-03). Bez hodnoty všetky (úvodná mapa); `[]` žiadnu –
+   * stránka trasy kreslí svoju čiaru sama a cudzie trasy bez legendy by mýlili.
+   */
+  paths?: readonly string[];
+  /**
+   * Od akého zoomu kresliť miesta z vrstvy `pois`. Bez hodnoty od najmenšieho (úvodná mapa); na stránkach
+   * trás a miest až po priblížení, aby v prehľade neboli vlajkové miesta z celého Slovenska.
+   */
+  poisMinZoom?: number;
+};
 
 export type LayerSpec =
   | { id: string; kind: 'points'; color: string; data: FeatureCollection<PointFeature> | string; cluster?: ClusterSpec }
