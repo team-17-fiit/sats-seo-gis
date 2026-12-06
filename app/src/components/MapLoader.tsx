@@ -2,8 +2,10 @@
 // Kontajner mapy s pevnou výškou (bez layout shiftu) a tlačidlom, ktoré mapu načíta až na požiadanie.
 // Mapu kreslí výhradne cez MapAdapter (ADR-0003) – komponent nevie, či je to MapLibre alebo statický náhľad.
 // Kontrakt pre E2E testy: tlačidlo "Zobraziť interaktívnu mapu", #map canvas, #map[data-ready="true"].
+// Prístupnosť (T4-14): tlačidlo počas načítania ostane fokusovateľné (aria-disabled), po načítaní prejde fokus
+// do mapy (canvas MapLibre sa ovláda šípkami a +/−) a stav sa ohlási čítačke; pri chybe sa fokus vráti na tlačidlo.
 import { useEffect, useRef, useState } from 'react';
-import type { FeatureCollection, LayerSpec, LineFeature, LngLat, MapAdapter } from '@/lib/map';
+import type { FeatureCollection, LayerSpec, LineFeature, LngLat, MapAdapter, MapUiTexts } from '@/lib/map';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -33,7 +35,17 @@ type Props = {
   legend?: LegendItem[];
 };
 
-export type MapTexts = { load: string; loading: string; error: string; legend: string };
+export type MapTexts = {
+  load: string;
+  loading: string;
+  error: string;
+  legend: string;
+  /** ohlásenie po načítaní interaktívnej mapy / statického náhľadu (T4-14) */
+  ready?: string;
+  readyStatic?: string;
+  /** popisy ovládania MapLibre v jazyku stránky (T4-14) */
+  ui?: MapUiTexts;
+};
 /** `kind`: 'line' = trasa (predvolené), 'point' = bod miesta alebo vrcholu; `unesco` = značka UNESCO (⋆). */
 export type LegendItem = { label: string; color: string; unesco?: boolean; kind?: 'line' | 'point' };
 
@@ -50,6 +62,10 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
   const [hydrated, setHydrated] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
   const [kind, setKind] = useState<string>();
+  const [announce, setAnnounce] = useState('');
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  /** fokus bol na tlačidle mapy – len vtedy ho po načítaní presúvame (nekradneme ho inam) */
+  const hadFocus = useRef(false);
 
   useEffect(() => {
     setHydrated(true); // tlačidlo je do hydratácie vypnuté, aby klik nepadol "do prázdna"
@@ -60,25 +76,41 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
   }, []);
 
   async function load() {
-    if (!boxRef.current) return;
+    if (!boxRef.current || status === 'loading') return;
+    hadFocus.current = document.activeElement === buttonRef.current;
     setStatus('loading');
+    setAnnounce(texts.loading);
     try {
       const { createMap } = await import('@/lib/map/createMap');
       // knižnica mapy a dáta vrstiev sa sťahujú súbežne
       const [map, resolved] = await Promise.all([createMap(), Promise.all(layers.map(resolveLayer))]);
       mapRef.current = map;
       setKind(map.kind);
-      await map.mount(boxRef.current, { center, zoom });
+      await map.mount(boxRef.current, { center, zoom, label, ui: texts.ui });
       resolved.forEach((l) => map.addLayer(l));
       setStatus('ready');
+      setAnnounce((map.kind === 'static' ? texts.readyStatic : texts.ready) ?? '');
     } catch (err) {
       // napr. výpadok siete pri sťahovaní štýlu: vráť tlačidlo, nech sa dá skúsiť znova
       console.warn('Mapu sa nepodarilo načítať:', err);
       mapRef.current?.destroy();
       mapRef.current = null;
       setStatus('error');
+      setAnnounce(texts.error);
     }
   }
+
+  // fokus po načítaní: tlačidlo zmizlo, bez toho by fokus spadol na <body> (WCAG 2.4.3)
+  useEffect(() => {
+    if (!hadFocus.current) return;
+    if (status === 'ready') {
+      const target = boxRef.current?.querySelector<HTMLElement>('canvas[tabindex]') ?? boxRef.current;
+      target?.focus({ preventScroll: true });
+      hadFocus.current = false;
+    } else if (status === 'error') {
+      buttonRef.current?.focus({ preventScroll: true });
+    }
+  }, [status]);
 
   const showButton = status !== 'ready';
   const text =
@@ -92,16 +124,28 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
         id="map"
         ref={boxRef}
         className="map-box"
+        // role=group: aria-label na obyčajnom div-e čítačky ignorujú (T4-14); tabIndex=-1 pre fokus statického náhľadu
+        role="group"
         aria-label={label}
+        tabIndex={-1}
         data-ready={status === 'ready' ? 'true' : undefined}
         data-adapter={kind}
       >
         {showButton && (
-          <button id="load-map" type="button" onClick={load} disabled={!hydrated || status === 'loading'}>
+          <button
+            id="load-map"
+            ref={buttonRef}
+            type="button"
+            onClick={load}
+            disabled={!hydrated}
+            aria-disabled={status === 'loading' || undefined}
+          >
             {text}
           </button>
         )}
       </div>
+      {/* stav mapy pre čítačku; aria-live, nie role=status – na stránke už je hlásenie tlačidla Zdieľať */}
+      <p className="visually-hidden" aria-live="polite" id="map-status">{announce}</p>
       {/* Legenda (obr. Z-H.8) je v HTML už pri builde – nič sa neposúva, platí pre MapLibre aj statický náhľad. */}
       {legend.length > 0 && (
         <ul className="map-legend" id="map-legend" aria-label={texts.legend}>

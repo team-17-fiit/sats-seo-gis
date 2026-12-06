@@ -36,12 +36,12 @@ export class StaticImageAdapter implements MapAdapter {
   private mapHandlers = new Set<(lngLat: LngLat) => void>();
   private bounds: [LngLat, LngLat] = SK_BOUNDS;
 
-  async mount(el: HTMLElement, _opts: MapOptions): Promise<void> {
+  async mount(el: HTMLElement, opts: MapOptions): Promise<void> {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${WIDTH} ${HEIGHT}`);
     svg.setAttribute('role', 'img');
-    // Názov preberá z kontajnera (#map má aria-label v jazyku stránky), inak by EN stránka čítala po slovensky.
-    svg.setAttribute('aria-label', el.getAttribute('aria-label') || 'Mapa');
+    // názov v jazyku stránky (MapLoader ho posiela v opts.label), inak by EN stránka čítala po slovensky
+    svg.setAttribute('aria-label', opts.label || 'Mapa');
     svg.setAttribute('class', 'static-map');
     // klik na pozadie (nie na bod, zhluk ani trasu) -> súradnice cez inverznú maticu SVG, zohľadní aj okraje viewBoxu
     svg.addEventListener('click', (e) => {
