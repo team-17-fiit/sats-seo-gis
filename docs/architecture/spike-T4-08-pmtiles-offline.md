@@ -46,8 +46,8 @@ pýta vždy na ten istý rozsah.
 - Unit testy (napodobený SW, `app/scripts/build-sw.test.mjs`): 206 zo siete a kópia, offline 206 s pôvodným
   `Content-Range` a `ETag`, chyba bez uloženého kúska, nový `ETag` zmaže staré kúsky, 200 sa neukladá, strop 400.
 - E2E (skutočný SW v Chrome, `app/tests/offline.spec.js`): požiadavku `.pmtiles` s Range obsluhuje SW; s dlaždicami
-  v builde (`out/tiles/sats.pmtiles`) prečítaný kúsok funguje bez siete, neprečítaný nie. V CI sa druhý test
-  preskočí (build bez dlaždíc).
+  v builde (`out/tiles/sats.pmtiles`) prečítaný kúsok funguje bez siete, neprečítaný nie. V CI vytvorí testovací
+  súbor dlaždíc (náhodné bajty, 64 kB) krok v `ci.yml` pred E2E – SW obsah súboru nečíta, stačí Range.
 
 ## Čo ostáva (návrh úloh)
 

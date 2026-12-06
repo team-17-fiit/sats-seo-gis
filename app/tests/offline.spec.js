@@ -137,7 +137,8 @@ test('.pmtiles s Range obsluhuje SW (T4-08)', async ({ page }) => {
 test('.pmtiles: prečítaný kúsok dlaždíc funguje aj bez siete, neprečítaný nie (T4-08)', async ({ page, context }) => {
   await openControlled(page);
   const exists = await page.evaluate(async () => (await fetch('/tiles/sats.pmtiles', { method: 'HEAD' })).ok);
-  test.skip(!exists, 'build bez dlaždíc (out/tiles/sats.pmtiles), napr. CI bez NEXT_PUBLIC_TILES');
+  // v CI ho pred E2E vytvorí krok „Testovací súbor dlaždíc“ (ci.yml); lokálne treba out/tiles/sats.pmtiles
+  test.skip(!exists, 'build bez súboru out/tiles/sats.pmtiles');
   const read = (range) =>
     page.evaluate(async (r) => {
       try {
