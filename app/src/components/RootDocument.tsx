@@ -6,7 +6,7 @@ import '@/app/globals.css';
 import JsonLd from '@/components/JsonLd';
 import ThemeToggle from '@/components/ThemeToggle';
 import { OG_LOCALE, T, type Locale } from '@/lib/i18n';
-import { SITE_NAME, SITE_URL, SITE_VERIFICATION } from '@/lib/site';
+import { SITE_NAME, SITE_URL, SITE_VERIFICATION, withBasePath } from '@/lib/site';
 
 export function rootMetadata(locale: Locale): Metadata {
   const t = T[locale];
@@ -25,6 +25,14 @@ export function rootMetadata(locale: Locale): Metadata {
 export const rootViewport: Viewport = { themeColor: '#1f4d3a' };
 
 const THEME_INIT = `try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
+
+// Service worker (T4-06): offline stránka a cache statických súborov, súbor out/sw.js vyrába scripts/build-sw.mjs.
+// Registruje sa až po načítaní stránky, keď je prehliadač nečinný, aby nebrzdil LCP ani nepridal
+// požiadavky do merania. Len v produkčnom builde – pri `next dev` by cache zavadzala.
+export const SW_REGISTER =
+  process.env.NODE_ENV === 'production'
+    ? `if('serviceWorker'in navigator)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){navigator.serviceWorker.register(${JSON.stringify(withBasePath('/sw.js'))},{scope:${JSON.stringify(withBasePath('/'))}}).catch(function(){})})})`
+    : '';
 
 export default function RootDocument({ locale, children }: { locale: Locale; children: React.ReactNode }) {
   const t = T[locale];
@@ -48,6 +56,7 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
         />
         {children}
         <ThemeToggle label={t.toggleTheme} />
+        {SW_REGISTER && <script dangerouslySetInnerHTML={{ __html: SW_REGISTER }} />}
       </body>
     </html>
   );

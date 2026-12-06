@@ -153,6 +153,8 @@ export function listPages(outDir) {
 }
 
 const isNotFound = (urlPath) => urlPath === '/404.html' || urlPath === '/404/' || urlPath === '/_not-found/';
+// Offline stránka service workera (T4-06): technická, nesmie sa indexovať ani byť v sitemap.
+const isOffline = (urlPath) => urlPath === '/offline/';
 
 /** Parsovanie sitemap.xml: <loc> + <xhtml:link hreflang>. */
 export function parseSitemap(xml) {
@@ -176,9 +178,11 @@ export function auditSite({ outDir, siteUrl, basePath = '', production = false, 
   const add = (level, rule, url, message) => findings.push({ level, rule, url, message });
 
   const files = listPages(outDir);
-  const pages = files.map(({ urlPath, file }) => ({ ...extractPage(fs.readFileSync(file, 'utf8'), urlPath), ...classify(urlPath), notFound: isNotFound(urlPath) }));
+  const pages = files.map(({ urlPath, file }) => ({
+    ...extractPage(fs.readFileSync(file, 'utf8'), urlPath), ...classify(urlPath), notFound: isNotFound(urlPath), offline: isOffline(urlPath),
+  }));
   const byPath = new Map(pages.map((p) => [p.urlPath, p]));
-  const indexable = pages.filter((p) => !p.notFound);
+  const indexable = pages.filter((p) => !p.notFound && !p.offline);
   const absUrl = (urlPath) => site + urlPath;
   /** Absolútna URL webu -> cesta v out/ (alebo null, ak je mimo webu). */
   const toPath = (url) => {
@@ -215,6 +219,13 @@ export function auditSite({ outDir, siteUrl, basePath = '', production = false, 
       if (production && pg.hasPlaceholder) err('placeholder-in-html', 'stránka obsahuje placeholder adresu example.com/org (dokumentácia Z-B.8)');
       if (!pg.robots.some((r) => r.includes('noindex'))) err('404-noindex', 'stránka 404 musí mať <meta name="robots" content="noindex">');
       if (pg.canonicals.length) err('404-canonical', 'stránka 404 nesmie mať canonical');
+      continue;
+    }
+    // ---- offline stránka (T4-06): to isté ako 404 – noindex, bez canonical, nič ďalšie
+    if (pg.offline) {
+      if (production && pg.hasPlaceholder) err('placeholder-in-html', 'stránka obsahuje placeholder adresu example.com/org (dokumentácia Z-B.8)');
+      if (!pg.robots.some((r) => r.includes('noindex'))) err('offline-noindex', 'offline stránka musí mať <meta name="robots" content="noindex">');
+      if (pg.canonicals.length) err('offline-canonical', 'offline stránka nesmie mať canonical');
       continue;
     }
     if (production && pg.hasPlaceholder) err('placeholder-in-html', 'stránka obsahuje placeholder adresu example.com/org (dokumentácia Z-B.8)');
