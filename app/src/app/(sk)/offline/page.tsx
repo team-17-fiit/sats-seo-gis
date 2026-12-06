@@ -21,6 +21,8 @@ export default function OfflinePage() {
       <main id="main" tabIndex={-1}>
         <p>Túto stránku sa nepodarilo načítať, lebo zariadenie nie je pripojené na internet. Skontrolujte pripojenie a skúste to znova.</p>
         <p lang="en">This page could not be loaded because the device is not connected to the internet. Check your connection and try again.</p>
+        <p>Stránky, ktoré ste už otvorili, fungujú aj bez pripojenia.</p>
+        <p lang="en">Pages you have already opened also work offline.</p>
         <p>
           {/* "./" = adresa, ktorú návštevník otváral (všetky adresy webu končia lomkou), funguje aj bez JS */}
           <a href="./">
