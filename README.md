@@ -41,6 +41,8 @@ cd backend && python -m pytest                # API a dáta
 cd app && npm run lint && npm run test:unit   # web
 ```
 
+Záťažový test API (k6 v Dockeri, nič netreba inštalovať): [docs/k6-testing.md](docs/k6-testing.md).
+
 ## Nasadenie
 
 Po každom zmergovaní do `main` sa web sám nasadí na **https://team-17-fiit.github.io/sats-seo-gis/**

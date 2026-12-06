@@ -1,0 +1,61 @@
+# =============================================================================
+# Záťažový test API nad PostGIS (T4-13, S4-5) – ručne alebo každú noc.
+# -----------------------------------------------------------------------------
+# Rovnaké kroky ako `make load-postgis` lokálne: PostGIS + ETL nad fixtures + API z backend/Dockerfile
+# (teda presne image, ktorý sa nasadzuje) + k6. Brány v backend/load/api.js (p95 < 300 ms, 0 % chýb).
+# Profil: load (nábeh na 50 req/s, 3 min) alebo stress (až 300 req/s – hľadá hranicu, beh nezhodí).
+# Rýchly smoke nad API bez DB beží v každom PR v ci.yml (job api-load).
+# Výsledky: Summary behu + artefakt k6-<profil> (JSON pre porovnanie medzi behmi, docs/k6-testing.md).
+# =============================================================================
+name: Load test (k6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Profil k6'
+        type: choice
+        options: [ load, stress ]
+        default: load
+  schedule:
+    - cron: '30 2 * * *'   # 02:30 UTC, po nightly-metrics
+
+permissions:
+  contents: read
+
+jobs:
+  k6-postgis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PROFILE: ${{ inputs.profile || 'load' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostGIS + API (image z backend/Dockerfile)
+        run: docker compose up -d --build --wait db api
+      - name: ETL nad fixtures (osm2pgsql v kontajneri)
+        run: docker compose run --rm etl
+      - name: k6 ${{ env.PROFILE }}
+        run: |
+          mkdir -p backend/load/results && chmod 777 backend/load/results
+          set +e
+          docker compose run --rm k6 run -e PROFILE="$PROFILE" backend/load/api.js
+          code=$?
+          # stress hľadá hranicu – prekročené prahy (99) sú výsledok, nie chyba behu
+          if [ "$PROFILE" = stress ] && [ "$code" -eq 99 ]; then exit 0; fi
+          exit $code
+      - name: Súhrn do Summary
+        if: always()
+        run: |
+          { echo "### k6 $PROFILE – API nad PostGIS (T4-13)"; echo '```'; cat "backend/load/results/k6-$PROFILE.txt" 2>/dev/null || echo 'súhrn chýba'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Logy API pri chybe
+        if: failure()
+        run: docker compose logs api | tail -200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-${{ env.PROFILE }}
+          path: backend/load/results/
+          retention-days: 30
+      - if: always()
+        run: docker compose down -v

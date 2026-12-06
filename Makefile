@@ -8,7 +8,7 @@ BACKEND := backend
 export DATABASE_URL ?= postgresql://satsgis:satsgis@localhost:5432/satsgis
 
 .PHONY: help install db db-down migrate fetch data data-fixtures export tiles api dev \
-        export-seed backend-lint backend-test app-lint app-test test lint
+        export-seed backend-lint backend-test app-lint app-test test lint \n        load-smoke load-test load-stress load-postgis
 
 help: ## zoznam cieľov
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-15s\033[0m %s\n",$$1,$$2}'
@@ -93,3 +93,23 @@ app-test: ## Vitest
 
 lint: backend-lint app-lint ## všetky linty
 test: backend-test app-test ## všetky unit testy
+
+# --- záťaž (T4-13, k6 v Dockeri – netreba ho inštalovať; docs/k6-testing.md) ----------------------
+K6_IMAGE ?= grafana/k6:2.4.0
+API_URL ?= http://host.docker.internal:8000
+K6_RUN = MSYS_NO_PATHCONV=1 docker run --rm --add-host=host.docker.internal:host-gateway 	-v "$(CURDIR):/w" -w /w -e BASE_URL=$(API_URL) -e SUMMARY_DIR=backend/load/results $(K6_IMAGE) run
+
+load-smoke: ## k6 smoke (10 req/s, 30 s) proti bežiacemu API (`make api`), brána p95 < 300 ms
+	$(K6_RUN) -e PROFILE=smoke backend/load/api.js
+
+load-test: ## k6 záťaž (50 req/s, 3 min) proti bežiacemu API
+	$(K6_RUN) -e PROFILE=load backend/load/api.js
+
+load-stress: ## k6 stres (až 300 req/s) – hľadá hranicu, prekročenie prahov nezhodí make
+	-$(K6_RUN) -e PROFILE=stress backend/load/api.js
+
+load-postgis: ## celé v Dockeri: PostGIS + ETL fixtures + API z Dockerfile + k6 load
+	docker compose up -d --build db api
+	docker compose run --rm etl
+	docker compose run --rm k6 run -e PROFILE=load backend/load/api.js
+
