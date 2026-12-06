@@ -32,6 +32,12 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
+    // Service worker (T4-06): beží v ServiceWorkerGlobalScope (self, caches, clients), nie v Node
+    files: ['sw/**'],
+    languageOptions: { globals: { ...globals.serviceworker } },
+    rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] },
+  },
+  {
     // Playwright: kód v page.evaluate()/addInitScript() beží v prehliadači (document, window, performance)
     files: ['tests/**'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

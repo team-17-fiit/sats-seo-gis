@@ -101,6 +101,12 @@ test.describe('axe – všetky stránky zo sitemap', () => {
     expect(res.status()).toBe(404);
     await expectNoViolations(page, testInfo, '404');
   });
+
+  // T4-06: offline stránka nie je v sitemap (noindex), preto ju treba skontrolovať zvlášť
+  test('offline stránka je bez porušení', async ({ page }, testInfo) => {
+    await page.goto('/offline/');
+    await expectNoViolations(page, testInfo, 'offline');
+  });
 });
 
 // ----------------------------------------------------------------------------- 2) stavy a témy
