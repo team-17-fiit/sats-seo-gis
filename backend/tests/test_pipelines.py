@@ -5,7 +5,7 @@ from pipelines.export_static import from_seed, pois_from_seed
 from pipelines.load_geonames import parse as parse_geonames
 from pipelines.load_natural_earth import slovak_features
 from pipelines.load_rurallure import parse_ds1, parse_ds6
-from pipelines.network import shortest_path
+from pipelines.network import SNAP_NEAR_M, distance_m, shortest_path, snap_lengths
 from pipelines.quality import WEIGHTS, quality_score, tier_for
 from pipelines.seed_paths import load_seed, validate_seed
 from pipelines.stories import attach_stories, load_stories, validate_stories
@@ -198,3 +198,31 @@ def test_shortest_path_goes_along_network_and_prefers_cheaper_way():
 def test_shortest_path_none_when_stops_are_far_from_network():
     graph = _graph((1.0, [(17.0, 48.0), (17.01, 48.0)]))
     assert shortest_path(graph, (18.0, 49.0), (18.1, 49.0)) is None
+
+
+def test_shortest_path_prefers_near_snap_over_long_straight_connector():
+    # Chyba z 26. 11.: zastávka a má 200 m od seba hlavnú cestu (cena ×2) a 1,1 km od seba lacnú poľnú cestu.
+    # Bez penalizácie sa oplatilo napojiť 1,1 km vzduchom -> v mape dlhý rovný úsek pri zastávke.
+    a, b = (17.0, 48.0), (17.05, 48.0)
+    near, far, end = (17.0, 48.0018), (17.015, 48.0), (17.05, 48.0018)
+    graph = _graph(
+        (distance_m(near, end) * 2.0, [near, end]),  # hlavná cesta
+        (distance_m(far, end), [far, end]),  # poľná cesta
+    )
+    line = shortest_path(graph, a, b)
+    assert line == [near, end]
+    assert distance_m(a, line[0]) <= SNAP_NEAR_M
+
+
+def test_shortest_path_near_radius_falls_back_to_wider_one():
+    # najbližšia cesta 600 m od zastávky: v okruhu 300 m nič, v širšom okruhu sa trasa nájde
+    a, b = (17.0, 48.0), (17.05, 48.0)
+    graph = _graph((1.0, [(17.0, 48.0054), (17.05, 48.0054)]))
+    assert shortest_path(graph, a, b, SNAP_NEAR_M) is None
+    assert shortest_path(graph, a, b) == [(17.0, 48.0054), (17.05, 48.0054)]
+
+
+def test_snap_lengths_measure_straight_connectors():
+    line = [(17.0, 48.0), (17.0, 48.0018), (17.05, 48.0018), (17.05, 48.0)]
+    start, end = snap_lengths(line)
+    assert 190 < start < 210 and 190 < end < 210
