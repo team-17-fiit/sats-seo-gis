@@ -11,6 +11,7 @@ import Stripes from '@/components/Stripes';
 import { alternatesFor, mapTexts, pagePath, pick, shareTexts, T, type Locale } from '@/lib/i18n';
 import { socialMetadata } from '@/lib/og';
 import { breadcrumbJsonLd, trailCrumbs } from '@/lib/breadcrumbs';
+import { itineraryHref } from '@/lib/itinerary';
 import {
   difficultyLabel, getPath, localizeStops, stopsToGeoJSON, trailName, trailSummary, viewFor,
   type TrailPath,
@@ -126,6 +127,8 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
               </li>
             ))}
           </ol>
+          {/* T4-18: zastávky trasy ako východisko vlastného itinerára (odkaz funguje aj bez JS – otvorí plánovač) */}
+          <p><Link prefetch={false} href={itineraryHref(pagePath(locale, 'itinerary'), p.stops.map((s) => s.slug))} id="trail-to-itinerary">{t.fromTrail}</Link></p>
         </section>
 
         <NearbyPois lat={first.lat} lon={first.lon} title={t.nearby(pick(locale, first.name_sk, first.name_en))} />

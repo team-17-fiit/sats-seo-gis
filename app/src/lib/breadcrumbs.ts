@@ -26,6 +26,10 @@ export function peakCrumbs(locale: Locale, peak: { slug: string; name: string })
   return [home(locale), { name: peak.name, path: pagePath(locale, 'peak', peak.slug) }];
 }
 
+export function itineraryCrumbs(locale: Locale): Crumb[] {
+  return [home(locale), { name: T[locale].itineraryH1, path: pagePath(locale, 'itinerary') }];
+}
+
 export function breadcrumbJsonLd(crumbs: Crumb[], siteUrl: string) {
   return {
     '@context': 'https://schema.org',
