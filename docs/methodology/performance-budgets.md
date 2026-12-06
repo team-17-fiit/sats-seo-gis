@@ -23,6 +23,7 @@ web posiela. Zhoršenie nad budget = červené CI = PR sa nemerguje.
 | Počet požiadaviek | ≤ 25 | | 12 (predtým 27) |
 | Cudzie domény pri načítaní | 0 | mapa a dlaždice až po kliknutí | 0 |
 | Chyby v konzole, nekomprimované texty | 0 | Best Practices | 0 |
+| **API p95** (k6, T4-13) | < 300 ms, každý endpoint | kap. 5.8, tab. 5.3 | 2,6 ms pri 50 req/s nad PostGIS (fixtures), 0 % chýb – [k6-testing.md](../k6-testing.md); brána je v `backend/load/api.js`, nie v `budgets.cjs` |
 
 Veľkostné budgety = nameraný stav + rezerva ~15 %. **Zvýšiť budget smie len vedomé rozhodnutie
 zdôvodnené v popise PR** (napr. nová funkcia, ktorá to potrebuje), nie „aby CI prešlo“.
