@@ -17,6 +17,11 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+  # nový výrez podkladovej mapy (T4-01) sa nasadí hneď, nie až pri ďalšom merge
+  workflow_run:
+    workflows: [ Basemap ]
+    types: [ completed ]
+    branches: [ main ]
 
 # GITHUB_TOKEN smie len čítať kód a nasadiť Pages, nič iné.
 permissions:
@@ -31,6 +36,8 @@ concurrency:
 
 jobs:
   build:
+    # po workflow Basemap len vtedy, keď výrez naozaj vyrobil (nie po PR odhade ani chybe)
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -98,6 +105,23 @@ jobs:
           # manifest snapshotu (dátum, SHA256, licencie) ide verejne vedľa dlaždíc – kontrolný súčet dát nasadenia
           cp ../data/snapshot/tiles/manifest.json ../app/public/tiles/
           echo "NEXT_PUBLIC_TILES=1" >> "$GITHUB_ENV"
+
+      # Podkladová mapa Slovenska (T4-01): výrez Protomaps z GitHub Release `basemap` (vyrába workflow Basemap)
+      # -> app/public/tiles/basemap.pmtiles. Kým release neexistuje, web ostane na OpenFreeMap.
+      - name: Podkladová mapa PMTiles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download basemap --repo "$GITHUB_REPOSITORY" --pattern 'basemap-sk.*' --dir public/tiles --clobber; then
+            mv public/tiles/basemap-sk.pmtiles public/tiles/basemap.pmtiles
+            mv public/tiles/basemap-sk.json public/tiles/basemap.json
+            echo "NEXT_PUBLIC_BASEMAP=1" >> "$GITHUB_ENV"
+            # písma a ikony štýlu podkladovej mapy (T4-02) -> public/map/
+            npm run map-assets
+            echo "Podkladová mapa: $(du -h public/tiles/basemap.pmtiles | cut -f1), $(cat public/tiles/basemap.json)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::release basemap neexistuje – podkladová mapa ostáva z OpenFreeMap (spusti workflow Basemap)"
+          fi
 
       - name: Build (statický export)
         run: npm run build

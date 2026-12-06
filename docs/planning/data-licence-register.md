@@ -31,12 +31,15 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `sopsr` | ŠOP SR – chránené územia VCHÚ a MCHÚ (WFS `chranene_objekty`) | CC-BY-4.0 | názov chráneného územia pri POI | `protected_area` | ročne | ✅ `load_sopsr` (T2-08) |
 | `pusr` | Pamiatkový úrad SR – PAMIS WFS (pamiatkové rezervácie, zóny, UNESCO lokality) | CC-BY-4.0 | názov pamiatkového územia pri POI | `heritage_area` | ročne | ✅ `load_pusr` (T2-08) |
 | `team_curated` | Kurátorské dáta tímu (`data/seed/paths.json`, `peaks.geojson`) | CC-BY-4.0 | 7 trás, zastávky, vrcholy | `path`, `poi`, `poi_path` | priebežne | ✅ seed |
-| `openfreemap` | OpenFreeMap štýl „liberty“ (dlaždice z OSM) | ODbL-1.0 | podkladová mapa do 3-3Z | – (runtime) | – | ✅ dočasné |
+| `openfreemap` | OpenFreeMap štýl „liberty“ (dlaždice z OSM) | ODbL-1.0 | záložná podkladová mapa pri lokálnom vývoji bez `basemap.pmtiles` | – (runtime) | – | ✅ len vývoj |
+| `protomaps` | Protomaps basemap – denný build planéty, výrez SR + 10 km (`pmtiles extract --region`) | ODbL-1.0 (OSM) + PD (Natural Earth) | vlastná podkladová mapa (T4-01) | – (súbor `basemap.pmtiles`) | mesačne a po zmene workflow Basemap (automaticky) | ✅ výrez (T4-01), štýl (T4-02) |
+| `basemaps_assets` | Písma Noto Sans (Regular, Medium, Italic) a ikony štýlu – `protomaps/basemaps-assets` | OFL-1.1 (písma) | popisy a ikony podkladovej mapy (T4-02) | – (súbory `/map/`) | pri zmene commitu v `fetch-map-assets.mjs` | ✅ |
 
 ## Odvodené exporty
 
 | Export | Obsah | Licencia | Atribúcia | Kde |
 |---|---|---|---|---|
+| `basemap.pmtiles` | podkladová mapa SR (cesty, budovy, voda, krajinná pokrývka, názvy) z Protomaps basemap | **ODbL-1.0** (OSM), Natural Earth PD | „© OpenStreetMap contributors“ · „Protomaps“ (`basemap.json` vedľa súboru) | GitHub Release `basemap` (nie v gite) → web `/tiles/` (T4-01) |
 | `sats.pmtiles` | vrstvy `paths` (úseky trás po sieti OSM) a `pois` (všetky schválené miesta) z `marts.mart_tiles` | **ODbL-1.0** (odvodené z OSM, share-alike), kurátorské miesta tímu CC-BY-4.0 | „© OpenStreetMap contributors“ · „SATS-SEO-GIS (CC BY 4.0)“ v metadátach dlaždíc → pätička mapy | snapshot `data/snapshot/tiles/` (manifest s licenciami a SHA256), web `/tiles/` (T4-04, T4-05) |
 
 ✓ = licencia overená na Zenodo zázname 2026-11-04 (T1-17): DS1 aj DS6 sú v zázname

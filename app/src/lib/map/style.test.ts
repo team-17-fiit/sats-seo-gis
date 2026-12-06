@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { UNESCO_COLOR } from './types';
-import { PEAK_COLOR, POI_GROUPS, poiColorExpression, poiGroupOf } from './style';
+import { LEGEND_GROUPS, PEAK_COLOR, POI_GROUPS, poiColorExpression, poiGroupOf } from './style';
 
 const data = (file: string) => JSON.parse(readFileSync(path.join(process.cwd(), 'public', 'data', file), 'utf8'));
 const trailColours: string[] = data('paths.json').map((p: { colour: string }) => p.colour.toLowerCase());
@@ -26,6 +26,12 @@ describe('štýl mapy (T3-10)', () => {
       expect(trailColours).not.toContain(c);
       expect(c).not.toBe(UNESCO_COLOR.toLowerCase());
     }
+  });
+
+  it('skupina „služby“ je pripravená, ale bez kategórií sa v legende neukáže (T4-02)', () => {
+    expect(POI_GROUPS.map((g) => g.id)).toContain('services');
+    expect(LEGEND_GROUPS.map((g) => g.id)).not.toContain('services');
+    expect(LEGEND_GROUPS.every((g) => g.categories.length > 0)).toBe(true);
   });
 
   it('neznáma kategória patrí do „ostatné“', () => {

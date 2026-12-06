@@ -1,0 +1,130 @@
+# =============================================================================
+# Podkladová mapa Slovenska – výrez Protomaps do PMTiles (T4-01, S4-1)
+# -----------------------------------------------------------------------------
+# Prečo: podkladová mapa ide zatiaľ z tiles.openfreemap.org (iná doména). Vlastný súbor na našom webe
+#   = žiadna závislosť od cudzieho servera a možnosť offline mapy (spike T4-08, zistenie 7).
+# Odkiaľ: denný build Protomaps basemap (OSM ODbL + Natural Earth PD), zo súboru planéty sa cez HTTP Range
+#   stiahne len výrez Slovenska (`pmtiles extract`), nie celých ~120 GB.
+# Kam: súbor basemap-sk.pmtiles ako asset GitHub Release s tagom `basemap` (nie do gitu – desiatky MB).
+#   Deploy ho stiahne do /tiles/basemap.pmtiles (deploy.yml). Denné buildy Protomaps sa po čase mažú,
+#   preto si výrez držíme sami a obnovujeme ho ručne (napr. raz za šprint).
+#
+# Kedy beží (nič netreba spúšťať ručne):
+#   - po merge zmeny tohto súboru do main a raz mesačne (aktuálne OSM dáta) – vyrobí a nahrá výrez,
+#     potom sa sám spustí Deploy (deploy.yml, workflow_run) a mapu nasadí,
+#   - ručne: Actions > Basemap > Run workflow (napr. iný maxzoom alebo build),
+#   - v PR, ktorý mení tento súbor: len odhad veľkosti pre z12–z15 (--dry-run), nič nenahrá.
+# Zoom: najväčší z z12–z15, ktorého výrez sa zmestí do rozpočtu MAX_MB (pri ručnom behu sa dá zadať).
+# =============================================================================
+name: Basemap
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ '.github/workflows/basemap.yml', 'data/basemap/**' ]
+  schedule:
+    - cron: '17 3 2 * *'   # 2. deň v mesiaci o 3:17 UTC
+  workflow_dispatch:
+    inputs:
+      maxzoom:
+        description: 'Najväčší zoom výrezu; prázdne = najväčší, ktorý sa zmestí do rozpočtu'
+        default: ''
+        required: false
+      build:
+        description: 'Build Protomaps (YYYYMMDD); prázdne = najnovší dostupný'
+        default: ''
+        required: false
+  pull_request:
+    paths: [ '.github/workflows/basemap.yml', 'data/basemap/**' ]
+
+permissions:
+  contents: write   # nahrať asset do GitHub Release `basemap` (len pri ručnom behu)
+
+env:
+  # Slovensko + ~10 km okolo hranice (Natural Earth, data/basemap/slovakia-region.geojson). Oproti obdĺžniku
+  # okolo SR je to ~60 % plochy – susedné krajiny mimo pásu sa nesťahujú, súbor je o ~40 % menší.
+  REGION: data/basemap/slovakia-region.geojson
+  # Rozpočet: GitHub Pages má limit 1 GB na celý web; podkladová mapa nesmie zabrať viac ako 300 MB.
+  MAX_MB: '300'
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: pmtiles CLI (go-pmtiles, posledné vydanie)
+        run: |
+          gh release download --repo protomaps/go-pmtiles --pattern '*Linux_x86_64.tar.gz' --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP"/*Linux_x86_64.tar.gz -C "$RUNNER_TEMP" pmtiles
+          sudo install "$RUNNER_TEMP/pmtiles" /usr/local/bin/pmtiles
+          pmtiles version
+
+      # Denné buildy sú https://build.protomaps.com/YYYYMMDD.pmtiles; posledných 7 dní je vždy k dispozícii.
+      - name: Najnovší build Protomaps
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          if [ -z "$BUILD" ]; then
+            for i in 0 1 2 3 4 5 6 7; do
+              d=$(date -u -d "-$i day" +%Y%m%d)
+              if pmtiles show "https://build.protomaps.com/$d.pmtiles" > /dev/null 2>&1; then BUILD=$d; break; fi
+            done
+          fi
+          test -n "$BUILD" || { echo "::error::nenašiel sa build Protomaps za posledných 7 dní"; exit 1; }
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          pmtiles show "https://build.protomaps.com/$BUILD.pmtiles" | tee "$RUNNER_TEMP/show.txt"
+
+      - name: Odhad veľkosti výrezu (z12–z15) a výber zoomu
+        env:
+          WANTED: ${{ inputs.maxzoom }}
+        run: |
+          {
+            echo "### Podkladová mapa SR – odhad veľkosti (build $BUILD, región $REGION, rozpočet $MAX_MB MB)"
+            echo "| maxzoom | veľkosť |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          best=''
+          for z in 12 13 14 15; do
+            size=$(pmtiles extract "https://build.protomaps.com/$BUILD.pmtiles" /dev/null \
+              --region="$REGION" --maxzoom=$z --dry-run 2>&1 | grep -o 'archive size of [0-9.]* [kMG]B' | sed 's/archive size of //')
+            mb=$(echo "$size" | awk '{v=$1; u=$2; if (u=="kB") v/=1000; if (u=="GB") v*=1000; printf "%d", v}')
+            echo "z$z: $size (~${mb} MB)"
+            echo "| $z | $size |" >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$mb" ] && [ "$mb" -le "$MAX_MB" ]; then best=$z; fi
+          done
+          MAXZOOM=${WANTED:-$best}
+          test -n "$MAXZOOM" || { echo "::error::ani z12 sa nezmestí do $MAX_MB MB"; exit 1; }
+          echo "MAXZOOM=$MAXZOOM" >> "$GITHUB_ENV"
+          echo "Vybraný maxzoom: **$MAXZOOM**" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Výrez Slovenska
+        if: github.event_name != 'pull_request'
+        run: |
+          pmtiles extract "https://build.protomaps.com/$BUILD.pmtiles" basemap-sk.pmtiles \
+            --region="$REGION" --maxzoom="$MAXZOOM" --download-threads=4
+          pmtiles verify basemap-sk.pmtiles
+          size_mb=$(( $(stat -c %s basemap-sk.pmtiles) / 1024 / 1024 ))
+          echo "basemap-sk.pmtiles: ${size_mb} MB (z0–z$MAXZOOM, build $BUILD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$size_mb" -le "$MAX_MB" || { echo "::error::výrez má ${size_mb} MB, rozpočet je ${MAX_MB} MB – zníž maxzoom"; exit 1; }
+          sha256sum basemap-sk.pmtiles | tee basemap-sk.pmtiles.sha256
+          # metadáta pre atribúciu a kontrolu nasadenia
+          cat > basemap-sk.json <<EOF
+          {"source": "Protomaps basemap (https://protomaps.com)", "build": "$BUILD", "region": "$REGION",
+           "maxzoom": $MAXZOOM, "sha256": "$(cut -d' ' -f1 basemap-sk.pmtiles.sha256)",
+           "licence": "ODbL-1.0", "attribution": "© OpenStreetMap contributors, Natural Earth, Protomaps"}
+          EOF
+
+      - name: Nahrať do GitHub Release `basemap`
+        if: github.event_name != 'pull_request'
+        run: |
+          gh release view basemap --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create basemap --repo "$GITHUB_REPOSITORY" --title "Podkladová mapa SR (PMTiles)" \
+              --notes "Výrez Protomaps basemap pre Slovensko (T4-01). Vyrába workflow Basemap, nasadzuje Deploy. © OpenStreetMap contributors (ODbL), Natural Earth, Protomaps." \
+              --latest=false
+          gh release upload basemap basemap-sk.pmtiles basemap-sk.json --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit basemap --repo "$GITHUB_REPOSITORY" \
+            --notes "Výrez Protomaps basemap pre Slovensko (T4-01): build $BUILD, z0–z$MAXZOOM, región SR + 10 km. Vyrába workflow Basemap, nasadzuje Deploy. © OpenStreetMap contributors (ODbL), Natural Earth, Protomaps."

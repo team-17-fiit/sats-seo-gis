@@ -10,7 +10,7 @@ import Stripes from '@/components/Stripes';
 import { alternatesFor, mapTexts, pagePath, T, type Locale } from '@/lib/i18n';
 import { socialMetadata } from '@/lib/og';
 import type { FeatureCollection, PointFeature } from '@/lib/map';
-import { PEAK_COLOR, POI_GROUPS } from '@/lib/map/style';
+import { LEGEND_GROUPS, PEAK_COLOR } from '@/lib/map/style';
 import { surroundingsLayers } from '@/lib/map/surroundings';
 import { getPaths, trailName } from '@/lib/paths';
 import { getPeaks } from '@/lib/peaks';
@@ -72,7 +72,7 @@ export default function HomeView({ locale }: { locale: Locale }) {
               { label: t.legendPeaks, color: PEAK_COLOR, kind: 'point' as const },
               ...(TILES_URL
                 ? [
-                    ...POI_GROUPS.map((g) => ({ label: t.legendGroups[g.id], color: g.color, kind: 'point' as const })),
+                    ...LEGEND_GROUPS.map((g) => ({ label: t.legendGroups[g.id], color: g.color, kind: 'point' as const })),
                     { label: `⋆ ${t.unescoTitle}`, color: '#fff', unesco: true },
                   ]
                 : []),

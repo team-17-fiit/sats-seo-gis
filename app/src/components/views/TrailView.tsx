@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import JsonLd from '@/components/JsonLd';
 import LangSwitch from '@/components/LangSwitch';
-import { POI_GROUPS, poiGroupOf } from '@/lib/map/style';
+import { LEGEND_GROUPS, poiGroupOf } from '@/lib/map/style';
 import MapLoader from '@/components/MapLoader';
 import NearbyPois from '@/components/NearbyPois';
 import ShareButton from '@/components/ShareButton';
@@ -106,7 +106,7 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
             legend={[
               { label: name, color: p.colour },
               // s dlaždicami sú na mape aj miesta v okolí -> všetky skupiny, inak len skupiny zastávok
-              ...POI_GROUPS.filter((g) => TILES_URL || p.stops.some((s) => poiGroupOf(s.category).id === g.id)).map((g) => ({
+              ...LEGEND_GROUPS.filter((g) => TILES_URL || p.stops.some((s) => poiGroupOf(s.category).id === g.id)).map((g) => ({
                 label: t.legendGroups[g.id],
                 color: g.color,
                 kind: 'point' as const,

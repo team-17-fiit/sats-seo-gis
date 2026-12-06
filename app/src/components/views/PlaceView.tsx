@@ -5,7 +5,7 @@ import Link from 'next/link';
 import CommonsPhoto from '@/components/CommonsPhoto';
 import JsonLd from '@/components/JsonLd';
 import LangSwitch from '@/components/LangSwitch';
-import { POI_GROUPS, poiGroupOf } from '@/lib/map/style';
+import { LEGEND_GROUPS, poiGroupOf } from '@/lib/map/style';
 import { SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
 import MapLoader from '@/components/MapLoader';
 import NearbyPois from '@/components/NearbyPois';
@@ -122,7 +122,7 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
             TILES_URL
               ? [
                   ...paths.map((x) => ({ label: x.name_sk, color: x.colour })),
-                  ...POI_GROUPS.map((g) => ({ label: t.legendGroups[g.id], color: g.color, kind: 'point' as const })),
+                  ...LEGEND_GROUPS.map((g) => ({ label: t.legendGroups[g.id], color: g.color, kind: 'point' as const })),
                 ]
               : [{ label: t.legendGroups[poiGroupOf(p.category).id], color: poiGroupOf(p.category).color, kind: 'point' as const }]
           }
