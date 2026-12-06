@@ -321,3 +321,8 @@ export function storyPlainText(paragraphs: string[]): string {
     .filter(Boolean)
     .join('\n\n');
 }
+
+/** Texty bloku „V okolí“ (T4-14): názvy kategórií v jazyku stránky a formát vzdialenosti (klient ich dostane ako props). */
+export function nearbyTexts(locale: Locale) {
+  return { categories: locale === 'en' ? CATEGORY_EN : CATEGORY_SK, numberLocale: locale === 'en' ? 'en-GB' : 'sk-SK' };
+}

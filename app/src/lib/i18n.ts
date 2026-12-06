@@ -158,6 +158,16 @@ const sk = {
   mapLoading: 'Načítavam mapu…',
   mapError: 'Mapu sa nepodarilo načítať – skúsiť znova',
   mapLegend: 'Legenda',
+  // prístupnosť mapy (T4-14): ohlásenie po načítaní a popisy ovládania MapLibre
+  mapReady: 'Mapa je načítaná. Posúvate ju šípkami, približujete klávesmi plus a mínus. Miesta z mapy sú aj v zoznamoch na stránke.',
+  mapReadyStatic: 'Zobrazený je náhľad mapy. Miesta z mapy sú aj v zoznamoch na stránke.',
+  mapZoomIn: 'Priblížiť',
+  mapZoomOut: 'Oddialiť',
+  mapResetBearing: 'Otočiť mapu na sever',
+  mapAttribution: 'Zobraziť zdroje mapy',
+  mapClosePopup: 'Zavrieť',
+  filterFound: 'Nájdené: {count}.',
+  filterLoading: 'Hľadám miesta…',
   share: 'Zdieľať',
   shareCopied: 'Odkaz je skopírovaný.',
   shareFailed: 'Odkaz sa nepodarilo skopírovať, skopírujte ho ručne.',
@@ -288,6 +298,15 @@ const en: Dict = {
   mapLoading: 'Loading the map…',
   mapError: 'The map could not be loaded – try again',
   mapLegend: 'Legend',
+  mapReady: 'The map is loaded. Move it with the arrow keys, zoom with plus and minus. The places on the map are also listed on the page.',
+  mapReadyStatic: 'A preview of the map is shown. The places on the map are also listed on the page.',
+  mapZoomIn: 'Zoom in',
+  mapZoomOut: 'Zoom out',
+  mapResetBearing: 'Turn the map to north',
+  mapAttribution: 'Show map sources',
+  mapClosePopup: 'Close',
+  filterFound: 'Found: {count}.',
+  filterLoading: 'Searching for places…',
   share: 'Share',
   shareCopied: 'Link copied.',
   shareFailed: 'The link could not be copied, please copy it manually.',
@@ -373,5 +392,16 @@ export function itineraryTexts(locale: Locale) {
 
 export function mapTexts(locale: Locale) {
   const t = T[locale];
-  return { load: t.mapLoad, loading: t.mapLoading, error: t.mapError, legend: t.mapLegend };
+  return {
+    load: t.mapLoad,
+    loading: t.mapLoading,
+    error: t.mapError,
+    legend: t.mapLegend,
+    ready: t.mapReady,
+    readyStatic: t.mapReadyStatic,
+    ui: { zoomIn: t.mapZoomIn, zoomOut: t.mapZoomOut, resetBearing: t.mapResetBearing, attribution: t.mapAttribution, closePopup: t.mapClosePopup },
+  };
 }
+
+/** Tvary slova „miesto“ – pre počty v klientskych komponentoch (lib/plural.ts). */
+export const PLACE_FORMS: Record<Locale, PluralForms> = { sk: SK_PLACES, en: EN_PLACES };

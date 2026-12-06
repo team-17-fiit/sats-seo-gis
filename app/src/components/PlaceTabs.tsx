@@ -10,7 +10,9 @@ export default function PlaceTabs({ label, infoTitle, storyTitle, info, story }:
   story: ReactNode;
 }) {
   return (
-    <div className="tabs" role="group" aria-label={label}>
+    // radiogroup (T4-14): čítačka ohlási „skupina prepínačov, Obsah stránky miesta“ a počet volieb; pri role=group
+    // nebolo zrejmé, že ide o výber jednej z dvoch častí stránky
+    <div className="tabs" role="radiogroup" aria-label={label}>
       <input type="radio" name="place-tab" id="tab-info" className="tab-radio" defaultChecked />
       <input type="radio" name="place-tab" id="tab-story" className="tab-radio" />
       <div className="tab-list">
