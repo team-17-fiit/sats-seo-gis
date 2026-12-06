@@ -7,6 +7,7 @@
     "dev": "next dev",
     "build": "next build && node scripts/build-sw.mjs",
     "preview": "node scripts/preview.mjs out",
+    "map-assets": "node scripts/fetch-map-assets.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
@@ -20,6 +21,7 @@
     "lhci:mobile": "lhci autorun --config=./lighthouserc.mobile.cjs"
   },
   "dependencies": {
+    "@protomaps/basemaps": "5.7.2",
     "maplibre-gl": "^4.7.1",
     "next": "^15.5.0",
     "pmtiles": "4.3.0",

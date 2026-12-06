@@ -180,7 +180,7 @@ describe('sw.js – inštalácia a aktivácia', () => {
   });
 
   it('activate zmaže naše staré cache, nechá uložené stránky a dáta, dlaždice (T4-08) a cudzie cache, zapne navigation preload', async () => {
-    const keep = ['iny-web', 'sats-data', 'sats-pages', 'sats-shell-test', 'sats-static', 'sats-tiles-v1'];
+    const keep = ['iny-web', 'sats-data', 'sats-map-v1', 'sats-pages', 'sats-shell-test', 'sats-static', 'sats-tiles-v1'];
     const sw = loadSw({ cachesInit: Object.fromEntries(['sats-shell-old', ...keep].map((n) => [n, []])) });
     await lifecycle(sw, 'activate');
     expect([...sw.caches.store.keys()].sort()).toEqual(keep);
@@ -513,5 +513,40 @@ describe('sw.js – dlaždice PMTiles (T4-08)', () => {
     expect(keys).toHaveLength(400);
     expect(keys[0]).toBe(KEY('10-19'));
     expect(keys.at(-1)).toBe(KEY('999000-999999'));
+  });
+});
+
+describe('sw.js – písma a ikony podkladovej mapy /map/ (T4-02)', () => {
+  const FONT = '/map/fonts/Noto%20Sans%20Regular/0-255.pbf';
+
+  it('prvý raz zo siete a uloží, potom z cache aj bez siete', async () => {
+    let online = true;
+    const sw = loadSw({ network: async (r) => { if (!online) throw new TypeError('Failed to fetch'); return new Response(`glyphs ${r.url}`); } });
+    const first = fetchEvent(FONT);
+    sw.listeners.fetch(first);
+    await first.settled();
+    online = false;
+    const second = fetchEvent(FONT);
+    sw.listeners.fetch(second);
+    expect(await (await second.settled()).text()).toBe(`glyphs ${ORIGIN}${FONT}`);
+    expect([...sw.caches.store.get('sats-map-v1').keys()]).toEqual([`${ORIGIN}${FONT}`]);
+  });
+
+  it('najviac 80 súborov; najstaršie sa zmažú', async () => {
+    const entries = Array.from({ length: 80 }, (_, i) => [`${ORIGIN}/map/fonts/x/${i}.pbf`, new Response('x')]);
+    const sw = loadSw({ cachesInit: { 'sats-map-v1': entries } });
+    const e = fetchEvent('/map/sprites/light.png');
+    sw.listeners.fetch(e);
+    await e.settled();
+    const keys = [...sw.caches.store.get('sats-map-v1').keys()];
+    expect(keys).toHaveLength(80);
+    expect(keys.at(-1)).toBe(`${ORIGIN}/map/sprites/light.png`);
+  });
+
+  it('podcesta GitHub Pages: /sats-seo-gis/map/ spracuje', () => {
+    const sw = loadSw({ basePath: '/sats-seo-gis' });
+    const e = fetchEvent('/sats-seo-gis/map/sprites/light.json');
+    sw.listeners.fetch(e);
+    expect(e.respondWith).toHaveBeenCalled();
   });
 });

@@ -2,6 +2,8 @@
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
+import { BASEMAP_URL, withBasePath } from '../site';
+import { BASEMAP_FONT, basemapStyle } from './basemapStyle';
 import { resolveClusterOptions } from './cluster';
 import { pmtilesSource } from './pmtilesSource';
 import { poiColorExpression } from './style';
@@ -11,8 +13,22 @@ import {
 
 const IS_UNESCO: maplibregl.ExpressionSpecification = ['==', ['get', 'unesco'], true];
 
-// Podkladová mapa (OSM, ODbL) zatiaľ z OpenFreeMap; vlastné PMTiles nesú naše vrstvy trás a miest (T3-09).
+// Záložná podkladová mapa (OSM, ODbL) z OpenFreeMap – len keď vlastná nie je nasadená (lokálny vývoj bez
+// NEXT_PUBLIC_BASEMAP). Na webe ide podkladová mapa z nášho basemap.pmtiles so štýlom z basemapStyle.ts (T4-02).
 export const DEFAULT_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+// OpenFreeMap "liberty" má písmo Noto Sans Bold; náš štýl má písma Protomaps (Noto Sans Regular/Medium/Italic).
+const LABEL_FONT = BASEMAP_URL ? BASEMAP_FONT : 'Noto Sans Bold';
+
+/** Vlastná podkladová mapa, ak je nasadená; inak OpenFreeMap. */
+function defaultStyle(): maplibregl.StyleSpecification | string {
+  if (!BASEMAP_URL) return DEFAULT_STYLE;
+  registerPmtiles();
+  return basemapStyle({
+    basemapUrl: BASEMAP_URL,
+    assetsUrl: new URL(withBasePath('/map/'), location.href).href,
+    lang: document.documentElement.lang === 'en' ? 'en' : 'sk',
+  });
+}
 
 // pmtiles:// URL čítajú dlaždice priamo zo súboru .pmtiles cez HTTP Range – bez dlaždicového servera.
 let pmtilesRegistered = false;
@@ -41,7 +57,7 @@ export class MapLibreAdapter implements MapAdapter {
       try {
         const map = new maplibregl.Map({
           container: el,
-          style: opts.style ?? DEFAULT_STYLE,
+          style: opts.style ?? defaultStyle(),
           center: opts.center,
           zoom: opts.zoom,
           attributionControl: { compact: true },
@@ -229,9 +245,8 @@ export class MapLibreAdapter implements MapAdapter {
       filter: ['has', 'point_count'],
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
-        // font musí existovať v glyphs aktuálneho štýlu (OpenFreeMap "liberty" má Noto Sans);
-        // pri prechode na vlastné PMTiles (3-3Z) skontrolovať
-        'text-font': ['Noto Sans Bold'],
+        // písmo musí existovať v glyphs aktuálneho štýlu (náš /map/fonts alebo OpenFreeMap)
+        'text-font': [LABEL_FONT],
         'text-size': 13,
         'text-allow-overlap': true,
       },

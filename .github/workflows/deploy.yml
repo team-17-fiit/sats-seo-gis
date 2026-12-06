@@ -116,6 +116,8 @@ jobs:
             mv public/tiles/basemap-sk.pmtiles public/tiles/basemap.pmtiles
             mv public/tiles/basemap-sk.json public/tiles/basemap.json
             echo "NEXT_PUBLIC_BASEMAP=1" >> "$GITHUB_ENV"
+            # písma a ikony štýlu podkladovej mapy (T4-02) -> public/map/
+            npm run map-assets
             echo "Podkladová mapa: $(du -h public/tiles/basemap.pmtiles | cut -f1), $(cat public/tiles/basemap.json)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::release basemap neexistuje – podkladová mapa ostáva z OpenFreeMap (spusti workflow Basemap)"
