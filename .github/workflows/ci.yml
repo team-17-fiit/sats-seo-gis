@@ -190,6 +190,11 @@ jobs:
         env:
           PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/smoke.zip
 
+      # Testovaci subor dlazdic pre E2E service workera (T4-08, tests/offline.spec.js): build v CI dlazdice
+      # nema (vyraba ich job tiles), SW test potrebuje len lubovolne bajty s priponou .pmtiles citane cez Range.
+      - name: Testovaci subor dlazdic pre offline E2E
+        run: mkdir -p out/tiles && head -c 65536 /dev/urandom > out/tiles/sats.pmtiles
+
       # Plna sada vratane tests/a11y.spec.js (axe-core, WCAG 2.2 AA) a tests/budgets.spec.js
       # (mobilny profil: LCP, CLS, velkost JS, CLS po nacitani mapy).
       - name: E2E + pristupnost + budgety (Playwright, desktop)

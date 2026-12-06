@@ -8,13 +8,13 @@
 // Registruje ho components/RootDocument.tsx (len v produkčnom builde, až po načítaní stránky).
 //
 // Čo spracúva (všetko ostatné ide priamo na sieť, SW sa do toho nemieša):
-//   1. .pmtiles (vlastné dlaždice)   -> handleTilesRequest(): zatiaľ sieť bez zmeny,    T4-08 (Vrábel)
+//   1. .pmtiles (vlastné dlaždice)   -> sieť a uložiť prečítaný rozsah; bez siete uložený rozsah (T4-08)
 //   2. navigácia (HTML stránky)      -> sieť a uložiť; bez siete uložená stránka, inak offline stránka (T4-07)
 //   3. /geo/*.json (geometrie trás)  -> sieť a uložiť; bez siete uložená kópia (T4-07)
 //   4. /_next/static/ (CSS, JS)      -> cache-first (súbory majú hash v názve, nemenia sa)
 //   5. ostatné súbory z precache     -> cache-first (ikony offline stránky)
 // Ukladá sa len to, čo návštevník naozaj otvoril – nič sa nesťahuje vopred (rozhodnutie pre T4-07).
-// Nespracúva: iné metódy ako GET, iné domény (OpenFreeMap, Wikimedia, API), požiadavky s Range.
+// Nespracúva: iné metódy ako GET, iné domény (OpenFreeMap, Wikimedia, API), požiadavky s Range mimo .pmtiles.
 //
 // Núdzové vypnutie (keby SW v produkcii robil problémy): konštanty VERSION, BASE a PRECACHE nechať
 // (build-sw.mjs ich vyžaduje), všetko pod nimi nahradiť len
@@ -40,6 +40,9 @@ const TILES_CACHE = 'sats-tiles-v1'; // vlastné dlaždice PMTiles – patrí T4
 const STATIC_MAX_ENTRIES = 120;
 const PAGES_MAX_ENTRIES = 60; // stránka má ~5–15 kB (gzip) -> najviac rádovo 1 MB
 const DATA_MAX_ENTRIES = 30; // geometria trasy má desiatky kB
+// Kúsky .pmtiles (hlavička, adresáre, dlaždice) – dlaždica má ~1–50 kB, 400 kúskov je rádovo 5–15 MB.
+// Pokryje niekoľko trás a miest, ktoré si návštevník pozrel; celé Slovensko (~38 MB) sa vopred nesťahuje.
+const TILES_MAX_ENTRIES = 400;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -145,24 +148,76 @@ function isTilesRequest(url) {
 }
 
 /**
- * Stratégia pre .pmtiles. Vráti Promise<Response>, ak ju má SW spracovať, alebo null, ak má
- * požiadavka ísť priamo na sieť (prehliadač ju vtedy pošle sám, Range hlavičky ostanú nedotknuté).
+ * Stratégia pre .pmtiles (T4-08): sieť a kópia prečítaného rozsahu do TILES_CACHE; bez siete uložená kópia.
+ * Vráti Promise<Response>, alebo null, ak má požiadavka ísť priamo na sieť (bez Range – celý súbor).
  *
- * T4-06: vždy null -> mapa sa správa presne ako pred zavedením SW.
- *
- * T4-08 (Vrábel) doplní len telo tejto funkcie, nič iné v súbore netreba meniť:
- *   - PMTiles číta súbor po kúskoch (hlavička + adresáre + dlaždice) cez HTTP Range, odpovede sú 206.
- *     cache.put() odpoveď 206 neprijme, takže kľúč musí obsahovať rozsah, napr.
- *     `${request.url}#bytes=${start}-${end}` (z hlavičky request.headers.get('range')),
- *     a uložiť treba new Response(body, { status: 200, headers }) so zachovaným Content-Range.
- *   - Pri čítaní z cache vrátiť znova 206 s pôvodným Content-Range, inak ho pmtiles.js odmietne.
- *   - Súbor sa mení s každým nasadením (snapshot dát): kľúč alebo názov cache má niesť verziu
- *     (ETag / Last-Modified z odpovede), staré dlaždice treba zmazať. TILES_CACHE activate nemaže
- *     práve preto, aby o jej obsahu rozhodovala len táto funkcia.
- *   - Strop veľkosti (napr. počet záznamov, trimCache(TILES_CACHE, n)), dlaždice môžu mať desiatky MB.
+ * Prečo takto:
+ *   - pmtiles.js číta súbor po kúskoch cez HTTP Range (hlavička 0–16383, adresáre, dlaždice) a dostáva 206.
+ *     Cache API odpoveď 206 neuloží a kľúč berie len z URL (bez hlavičky Range, bez #), preto je rozsah
+ *     v query kľúča (`?sw-range=start-end`) a ukladá sa ako 200 s pôvodnými Content-Range a ETag.
+ *     Z cache sa vráti znova 206 s Content-Range – tak, ako by odpovedal server.
+ *   - Sieť má prednosť: online je mapa vždy aktuálna a SW nič nemení; cache je len pre výpadok siete
+ *     (vlak, hory). Uložené sú len kúsky, ktoré návštevník naozaj videl (rovnaký princíp ako T4-07).
+ *   - pmtiles.js pri rovnakom súbore žiada stále tie isté rozsahy, preto ich offline nájde.
+ *   - Nové nasadenie mení súbor (iný ETag). Keď sieť vráti iný ETag ako uložené kúsky, kúsky toho súboru
+ *     sa zmažú – staré adresáre by k novým dlaždiciam nepasovali.
+ *   - Strop TILES_MAX_ENTRIES; znovu prečítaný kúsok (napr. hlavička) sa posunie medzi najnovšie.
  */
-function handleTilesRequest(_event) {
-  return null;
+function handleTilesRequest(event) {
+  const range = parseRange(event.request.headers.get('range'));
+  if (!range) return null;
+  return tilesNetworkFirst(event, range);
+}
+
+/** "bytes=0-16383" -> { start: 0, end: 16383 }; iný tvar (viac rozsahov, "bytes=100-") -> null. */
+function parseRange(header) {
+  const m = /^bytes=(\d+)-(\d+)$/.exec((header ?? '').trim());
+  return m ? { start: Number(m[1]), end: Number(m[2]) } : null;
+}
+
+/** Kľúč kúska v cache: adresa súboru (bez query) + rozsah. */
+function tilesKey(href, { start, end }) {
+  const url = new URL(href);
+  return `${url.origin}${url.pathname}?sw-range=${start}-${end}`;
+}
+
+async function tilesNetworkFirst(event, range) {
+  const { request } = event;
+  const key = tilesKey(request.url, range);
+  let response;
+  try {
+    response = await fetch(request);
+  } catch (err) {
+    const saved = await caches.match(key, { cacheName: TILES_CACHE });
+    if (!saved) throw err; // kúsok, ktorý návštevník ešte nevidel -> rovnaká chyba ako bez SW
+    return new Response(saved.body, { status: 206, statusText: 'Partial Content', headers: saved.headers });
+  }
+  // ukladá sa len skutočná čiastočná odpoveď; 200 (server ignoroval Range) je celý súbor – ten nie
+  if (response.status === 206) event.waitUntil(saveTilesChunk(request.url, key, response.clone()));
+  return response;
+}
+
+async function saveTilesChunk(href, key, response) {
+  const etag = response.headers.get('etag');
+  const cache = await caches.open(TILES_CACHE);
+  if (etag) {
+    // iný ETag = nový súbor po nasadení: kúsky starého súboru zmazať
+    const prefix = tilesKey(href, { start: 0, end: 0 }).split('?')[0];
+    const keys = await cache.keys();
+    const stale = await Promise.all(
+      keys
+        .filter((k) => k.url.startsWith(`${prefix}?sw-range=`))
+        .map(async (k) => ((await cache.match(k))?.headers.get('etag') !== etag ? k : null)),
+    );
+    await Promise.all(stale.filter(Boolean).map((k) => cache.delete(k)));
+  }
+  const headers = new Headers();
+  for (const name of ['content-type', 'content-range', 'etag', 'last-modified', 'content-length']) {
+    const value = response.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  await cache.put(key, new Response(await response.arrayBuffer(), { status: 200, headers }));
+  await trimCache(TILES_CACHE, TILES_MAX_ENTRIES);
 }
 
 // ----------------------------------------------------------------------------- 2. Stránky (T4-06, T4-07)

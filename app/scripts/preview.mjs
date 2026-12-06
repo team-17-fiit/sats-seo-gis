@@ -8,7 +8,9 @@
 //   - komprimuje textové súbory gzipom (ako GitHub Pages),
 //   - /cesta  -> 301 na /cesta/ (trailingSlash), /cesta/ -> /cesta/index.html,
 //   - neexistujúca adresa -> 404.html so stavom 404,
-//   - nepustí požiadavku mimo out/ (path traversal).
+//   - nepustí požiadavku mimo out/ (path traversal),
+//   - HTTP Range pre nekomprimované súbory (206 + Content-Range + ETag) – pmtiles.js číta dlaždice
+//     .pmtiles po kúskoch, rovnako ako z GitHub Pages (T4-08: offline cache dlaždíc v service workeri).
 // Spustenie: npm run preview   (port 4173, iný: --port 5000 alebo PORT=5000)
 // =============================================================================
 import fs from 'node:fs';
@@ -26,6 +28,7 @@ const TYPES = {
   '.json': 'application/json', '.geojson': 'application/geo+json', '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.pbf': 'application/x-protobuf',
+  '.pmtiles': 'application/octet-stream',
 };
 const COMPRESSIBLE = /^(text\/|application\/(json|geo\+json|xml|manifest\+json)|image\/svg)/;
 const gzCache = new Map();
@@ -49,8 +52,33 @@ function resolveFile(urlPath) {
   return { status: 404 };
 }
 
+/** "bytes=a-b" / "bytes=a-" -> [start, end] v rámci súboru, inak null (vtedy sa pošle celý súbor). */
+function parseRange(header, size) {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(header ?? '');
+  if (!m) return null;
+  const start = Number(m[1]);
+  const end = Math.min(m[2] === '' ? size - 1 : Number(m[2]), size - 1);
+  return start <= end ? [start, end] : null;
+}
+
 function send(req, res, file, status = 200) {
   const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+  const stat = fs.statSync(file);
+  const range = status === 200 && !COMPRESSIBLE.test(type) ? parseRange(req.headers.range, stat.size) : null;
+  if (range) {
+    const [start, end] = range;
+    const chunk = Buffer.alloc(end - start + 1);
+    const fd = fs.openSync(file, 'r');
+    fs.readSync(fd, chunk, 0, chunk.length, start);
+    fs.closeSync(fd);
+    res.writeHead(206, {
+      'Content-Type': type, 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': chunk.length,
+      ETag: `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`,
+    });
+    res.end(req.method === 'HEAD' ? undefined : chunk);
+    return;
+  }
   let body = fs.readFileSync(file);
   const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' };
   if (COMPRESSIBLE.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '') && body.length > 1024) {

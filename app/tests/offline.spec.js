@@ -6,7 +6,7 @@
 //   bez chýb v konzole a s funkčnými štýlmi (CSS je v precache),
 // - po obnovení pripojenia sa stránka načíta normálne,
 // - navštívené stránky (aj tá, kde sa SW zaregistroval) a geometrie trás fungujú bez pripojenia (T4-07),
-// - .pmtiles (vlastné dlaždice) SW nespracúva – ostávajú na T4-08,
+// - .pmtiles (vlastné dlaždice): SW vráti kúsok zo siete a uloží ho, bez siete ho vráti z cache (T4-08),
 // - statické súbory z _next/static obsluhuje SW (cache-first).
 // Unit testy logiky SW (aj s podcestou GitHub Pages): scripts/build-sw.test.mjs.
 // =============================================================================
@@ -127,13 +127,37 @@ test('neexistujúca stránka online ostane 404 (SW chyby servera neprekrýva)', 
   expect(res?.status()).toBe(404);
 });
 
-test('.pmtiles SW nespracúva – požiadavka s Range ide priamo na sieť (T4-08)', async ({ page }) => {
+test('.pmtiles s Range obsluhuje SW (T4-08)', async ({ page }) => {
   await openControlled(page);
   const resPromise = page.waitForResponse((r) => r.url().endsWith('.pmtiles'));
   await page.evaluate(() => fetch('/tiles/sats.pmtiles', { headers: { Range: 'bytes=0-16383' } }).catch(() => {}));
-  const res = await resPromise;
-  expect(res.fromServiceWorker()).toBe(false);
-  expect(await page.evaluate(async () => (await caches.keys()).includes('sats-tiles-v1'))).toBe(false);
+  expect((await resPromise).fromServiceWorker()).toBe(true);
+});
+
+test('.pmtiles: prečítaný kúsok dlaždíc funguje aj bez siete, neprečítaný nie (T4-08)', async ({ page, context }) => {
+  await openControlled(page);
+  const exists = await page.evaluate(async () => (await fetch('/tiles/sats.pmtiles', { method: 'HEAD' })).ok);
+  // v CI ho pred E2E vytvorí krok „Testovací súbor dlaždíc“ (ci.yml); lokálne treba out/tiles/sats.pmtiles
+  test.skip(!exists, 'build bez súboru out/tiles/sats.pmtiles');
+  const read = (range) =>
+    page.evaluate(async (r) => {
+      try {
+        const res = await fetch('/tiles/sats.pmtiles', { headers: { Range: `bytes=${r}` } });
+        const body = new Uint8Array(await res.arrayBuffer());
+        return { status: res.status, range: res.headers.get('content-range'), length: body.length, first: body[0] };
+      } catch {
+        return { error: true };
+      }
+    }, range);
+
+  const online = await read('0-127');
+  expect(online.status).toBe(206);
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open('sats-tiles-v1')).keys()).length)).toBe(1);
+
+  await context.setOffline(true);
+  expect(await read('0-127'), 'uložený kúsok: rovnaká 206 odpoveď ako zo siete').toEqual(online);
+  expect(await read('128-255'), 'neprečítaný kúsok: chyba siete ako bez SW').toEqual({ error: true });
+  await context.setOffline(false);
 });
 
 test('statické súbory (_next/static) obsluhuje SW (cache-first)', async ({ page }) => {
