@@ -3,7 +3,7 @@ import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
 import { BASEMAP_URL, withBasePath } from '../site';
-import { BASEMAP_FONT, basemapStyle } from './basemapStyle';
+import { BASEMAP_FONT, basemapStylePath, resolveBasemapStyle } from './basemapStyle';
 import { resolveClusterOptions } from './cluster';
 import { pmtilesSource } from './pmtilesSource';
 import { poiColorExpression } from './style';
@@ -16,18 +16,22 @@ const IS_UNESCO: maplibregl.ExpressionSpecification = ['==', ['get', 'unesco'], 
 // Záložná podkladová mapa (OSM, ODbL) z OpenFreeMap – len keď vlastná nie je nasadená (lokálny vývoj bez
 // NEXT_PUBLIC_BASEMAP). Na webe ide podkladová mapa z nášho basemap.pmtiles so štýlom z basemapStyle.ts (T4-02).
 export const DEFAULT_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-// OpenFreeMap "liberty" má písmo Noto Sans Bold; náš štýl má písma Protomaps (Noto Sans Regular/Medium/Italic).
-const LABEL_FONT = BASEMAP_URL ? BASEMAP_FONT : 'Noto Sans Bold';
 
-/** Vlastná podkladová mapa, ak je nasadená; inak OpenFreeMap. */
-function defaultStyle(): maplibregl.StyleSpecification | string {
+/**
+ * Vlastná podkladová mapa, ak je nasadená: štýl /map/style-{sk,en}.json (vygenerovaný pri nasadení, T4-02)
+ * s adresou nášho webu. Inak – alebo keď sa štýl nepodarí stiahnuť – OpenFreeMap.
+ */
+async function defaultStyle(): Promise<maplibregl.StyleSpecification | string> {
   if (!BASEMAP_URL) return DEFAULT_STYLE;
   registerPmtiles();
-  return basemapStyle({
-    basemapUrl: BASEMAP_URL,
-    assetsUrl: new URL(withBasePath('/map/'), location.href).href,
-    lang: document.documentElement.lang === 'en' ? 'en' : 'sk',
-  });
+  const site = new URL(withBasePath('/'), location.href).href;
+  try {
+    const res = await fetch(new URL(withBasePath(basemapStylePath(document.documentElement.lang)), location.href));
+    if (!res.ok) return DEFAULT_STYLE;
+    return resolveBasemapStyle(await res.text(), site);
+  } catch {
+    return DEFAULT_STYLE; // bez siete a bez uloženého štýlu – MapLibre ukáže chybu ako doteraz
+  }
 }
 
 // pmtiles:// URL čítajú dlaždice priamo zo súboru .pmtiles cez HTTP Range – bez dlaždicového servera.
@@ -47,17 +51,21 @@ export class MapLibreAdapter implements MapAdapter {
   // Vlastný príznak namiesto map.loaded(): to vráti false hneď po addSource (načítavajú sa dáta),
   // takže druhá vrstva by skončila v `pending` navždy – 'load' sa už znova nespustí.
   private styleReady = false;
+  // písmo popisov nad podkladovou mapou: OpenFreeMap "liberty" má Noto Sans Bold, náš štýl písma Protomaps
+  private labelFont = 'Noto Sans Bold';
   // vrstvy s bodmi, zhlukmi a trasami – klik na ne nie je „klik na voľnú mapu“ (onMapClick)
   private interactiveLayers: string[] = [];
   private clickHandlers = new Set<(id: string) => void>();
   private mapClickHandlers = new Set<(lngLat: LngLat) => void>();
 
-  mount(el: HTMLElement, opts: MapOptions): Promise<void> {
+  async mount(el: HTMLElement, opts: MapOptions): Promise<void> {
+    const style = opts.style ?? (await defaultStyle());
+    this.labelFont = typeof style === 'string' ? 'Noto Sans Bold' : BASEMAP_FONT;
     return new Promise((resolve, reject) => {
       try {
         const map = new maplibregl.Map({
           container: el,
-          style: opts.style ?? defaultStyle(),
+          style,
           center: opts.center,
           zoom: opts.zoom,
           attributionControl: { compact: true },
@@ -246,7 +254,7 @@ export class MapLibreAdapter implements MapAdapter {
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
         // písmo musí existovať v glyphs aktuálneho štýlu (náš /map/fonts alebo OpenFreeMap)
-        'text-font': [LABEL_FONT],
+        'text-font': [this.labelFont],
         'text-size': 13,
         'text-allow-overlap': true,
       },

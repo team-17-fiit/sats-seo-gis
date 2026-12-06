@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 // =============================================================================
-// Písma a ikony podkladovej mapy (T4-02) -> app/public/map/{fonts,sprites}/
+// Písma, ikony a štýl podkladovej mapy (T4-02) -> app/public/map/{fonts,sprites,style-*.json}
 // -----------------------------------------------------------------------------
 // Štýl z basemapStyle.ts ich načítava z nášho webu (nie z cudzieho servera – aj kvôli offline, T4-08).
 // Zdroj: github.com/protomaps/basemaps-assets na pevnom commite (písma Noto Sans – SIL OFL 1.1, ikony
 // Protomaps; licencia písma OFL.txt sa kopíruje vedľa). Do gitu nejdú (~14 MB), sťahuje ich Deploy a lokálne:
 //   npm run map-assets
-// Ak už sú stiahnuté (súbor VERSION sedí), nerobí nič.
+// Štýl (style-sk.json, style-en.json) vždy znova vygeneruje build-map-style.mjs; písma a ikony stiahne
+// len vtedy, keď ešte nie sú (súbor VERSION sedí).
 // =============================================================================
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeBasemapStyles } from './build-map-style.mjs';
 
 const COMMIT = '028c18f713baecad011301ff7a69acc39bcc2ae7';
 const URL_TGZ = `https://codeload.github.com/protomaps/basemaps-assets/tar.gz/${COMMIT}`;
@@ -27,7 +29,13 @@ const versionFile = path.join(OUT, 'VERSION');
 
 if (fs.existsSync(versionFile) && fs.readFileSync(versionFile, 'utf8').trim() === COMMIT) {
   console.log(`Písma a ikony mapy sú aktuálne (${OUT})`);
+  writeStyles();
   process.exit(0);
+}
+
+function writeStyles() {
+  writeBasemapStyles(OUT);
+  console.log(`✓ štýl podkladovej mapy -> ${path.join(OUT, 'style-{sk,en}.json')}`);
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'map-assets-'));
@@ -56,6 +64,7 @@ try {
   fs.writeFileSync(versionFile, `${COMMIT}\n`);
   const count = FONTS.reduce((n, f) => n + fs.readdirSync(path.join(OUT, 'fonts', f)).length, 0);
   console.log(`✓ ${FONTS.length} písma (${count} súborov) a ${SPRITES.length} súbory ikon -> ${OUT}`);
+  writeStyles();
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

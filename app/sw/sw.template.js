@@ -12,7 +12,8 @@
 //   2. navigácia (HTML stránky)      -> sieť a uložiť; bez siete uložená stránka, inak offline stránka (T4-07)
 //   3. /geo/*.json (geometrie trás)  -> sieť a uložiť; bez siete uložená kópia (T4-07)
 //   4. /_next/static/ (CSS, JS)      -> cache-first (súbory majú hash v názve, nemenia sa)
-//      /map/ (písma, ikony mapy)     -> cache-first (pevná verzia z fetch-map-assets.mjs, T4-02)
+//      /map/ (písma, ikony mapy)     -> cache-first (pevná verzia z fetch-map-assets.mjs, T4-02);
+//      /map/*.json (štýl, popis ikon) -> sieť a uložiť (štýl sa mení s nasadením), bez siete uložený
 //   5. ostatné súbory z precache     -> cache-first (ikony offline stránky)
 // Ukladá sa len to, čo návštevník naozaj otvoril – nič sa nesťahuje vopred (rozhodnutie pre T4-07).
 // Nespracúva: iné metódy ako GET, iné domény (OpenFreeMap, Wikimedia, API), požiadavky s Range mimo .pmtiles.
@@ -141,7 +142,11 @@ self.addEventListener('fetch', (event) => {
 
   // 4b. Písma a ikony podkladovej mapy (T4-02) – bez nich MapLibre offline nevykreslí popisy ani ikony
   if (url.pathname.startsWith(`${BASE}/map/`)) {
-    event.respondWith(cacheFirst(event, MAP_CACHE, MAP_MAX_ENTRIES));
+    event.respondWith(
+      url.pathname.endsWith('.json')
+        ? networkFirst(event, MAP_CACHE, MAP_MAX_ENTRIES)
+        : cacheFirst(event, MAP_CACHE, MAP_MAX_ENTRIES),
+    );
     return;
   }
 

@@ -543,6 +543,18 @@ describe('sw.js – písma a ikony podkladovej mapy /map/ (T4-02)', () => {
     expect(keys.at(-1)).toBe(`${ORIGIN}/map/sprites/light.png`);
   });
 
+  it('štýl mapy (.json) zo siete a uloží – po novom nasadení nový štýl; bez siete uložený', async () => {
+    let version = 1;
+    let online = true;
+    const sw = loadSw({ network: async () => { if (!online) throw new TypeError('Failed to fetch'); return new Response(`style v${version}`); } });
+    const get = async () => { const e = fetchEvent('/map/style-sk.json'); sw.listeners.fetch(e); return (await e.settled()).text(); };
+    expect(await get()).toBe('style v1');
+    version = 2;
+    expect(await get()).toBe('style v2');
+    online = false;
+    expect(await get()).toBe('style v2');
+  });
+
   it('podcesta GitHub Pages: /sats-seo-gis/map/ spracuje', () => {
     const sw = loadSw({ basePath: '/sats-seo-gis' });
     const e = fetchEvent('/sats-seo-gis/map/sprites/light.json');

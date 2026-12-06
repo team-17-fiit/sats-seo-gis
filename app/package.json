@@ -21,7 +21,6 @@
     "lhci:mobile": "lhci autorun --config=./lighthouserc.mobile.cjs"
   },
   "dependencies": {
-    "@protomaps/basemaps": "5.7.2",
     "maplibre-gl": "^4.7.1",
     "next": "^15.5.0",
     "pmtiles": "4.3.0",
@@ -29,6 +28,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@protomaps/basemaps": "5.7.2",
     "@axe-core/playwright": "^4.13.0",
     "@eslint/js": "^9.39.5",
     "@lhci/cli": "^0.14.0",
