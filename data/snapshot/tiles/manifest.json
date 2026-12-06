@@ -1,15 +1,15 @@
 {
-  "created": "2026-12-04",
+  "created": "2026-12-06",
   "layers": {
     "paths": {
       "features": 53,
       "file": "paths.geojsonl.gz",
-      "sha256": "c8661f10610b182d17373d216128bb08e1be1e22e6baada9078ec0ee3ac1a4ca"
+      "sha256": "39b2e5a93af02756158ada195a824fa6a7e30e7fa16e4545154bf62513697bd4"
     },
     "pois": {
-      "features": 30166,
+      "features": 30119,
       "file": "pois.geojsonl.gz",
-      "sha256": "6670e6b67ea90af69b1b3836b0286cc5e1c82553765bd420516e03f797399d11"
+      "sha256": "ae32a7ee1f2b830baa6e0d2846e5c10c1a7d07014b2c4fdcd332c2aec46ac867"
     }
   },
   "licences": {
@@ -21,7 +21,7 @@
     },
     "ODbL-1.0": {
       "attribution": "© OpenStreetMap contributors",
-      "features": 30181,
+      "features": 30134,
       "name": "Open Database License 1.0",
       "url": "https://opendatacommons.org/licenses/odbl/1-0/"
     }
