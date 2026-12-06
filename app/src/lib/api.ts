@@ -5,6 +5,9 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/$/, ''
 export type NearbyPoi = {
   slug: string;
   name_sk: string;
+  name_en?: string | null;
+  /** 1 = miesto má vlastnú stránku /miesta/<slug>/ */
+  tier?: number;
   category: string;
   distance_m: number;
   licence: string;

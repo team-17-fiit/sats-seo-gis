@@ -17,7 +17,7 @@ import { alternatesFor, mapTexts, pagePath, shareTexts, T, type Locale } from '@
 import { socialMetadata } from '@/lib/og';
 import { breadcrumbJsonLd, placeCrumbs } from '@/lib/breadcrumbs';
 import { getPath, trailName } from '@/lib/paths';
-import { categoryLabel, getPoi, poiDescription, poiImage, poiJsonLd, poiName, poiStory, poiToGeoJSON, type Poi } from '@/lib/pois';
+import { categoryLabel, getPoi, nearbyTexts, poiDescription, poiImage, poiJsonLd, poiName, poiStory, poiToGeoJSON, type Poi } from '@/lib/pois';
 import { SITE_URL, TILES_URL } from '@/lib/site';
 import { SOURCES, type SourceCode } from '@/lib/sources';
 
@@ -143,7 +143,7 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
         </section>
       )}
 
-      <NearbyPois lat={p.lat} lon={p.lon} title={t.nearby(name)} />
+      <NearbyPois lat={p.lat} lon={p.lon} title={t.nearby(name)} locale={locale} texts={nearbyTexts(locale)} placeHref={pagePath(locale, 'place', '__slug__')} exclude={p.slug} />
 
       <p>
         <a href={osm} rel="noopener noreferrer">{t.showOnOsm}</a>

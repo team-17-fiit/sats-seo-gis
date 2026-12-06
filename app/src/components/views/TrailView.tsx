@@ -16,6 +16,7 @@ import {
   difficultyLabel, getPath, localizeStops, stopsToGeoJSON, trailName, trailSummary, viewFor,
   type TrailPath,
 } from '@/lib/paths';
+import { nearbyTexts } from '@/lib/pois';
 import { SITE_URL, TILES_URL, withBasePath } from '@/lib/site';
 import { SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
 
@@ -131,7 +132,15 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
           <p><Link prefetch={false} href={itineraryHref(pagePath(locale, 'itinerary'), p.stops.map((s) => s.slug))} id="trail-to-itinerary">{t.fromTrail}</Link></p>
         </section>
 
-        <NearbyPois lat={first.lat} lon={first.lon} title={t.nearby(pick(locale, first.name_sk, first.name_en))} />
+        <NearbyPois
+          lat={first.lat}
+          lon={first.lon}
+          title={t.nearby(pick(locale, first.name_sk, first.name_en))}
+          locale={locale}
+          texts={nearbyTexts(locale)}
+          placeHref={pagePath(locale, 'place', '__slug__')}
+          exclude={first.slug}
+        />
 
         <p className="note">{t.dataTeam(p.licence)}</p>
       </main>

@@ -2,7 +2,7 @@
   color-scheme:light dark;
   
   --color-ink:#14221b;--color-bg:#eef2ee;--color-line:#c9d3cb;--color-link:#1565c0;
-  --color-forest:#1f4d3a;--color-on-forest:#fff;--color-focus:#ffb300;
+  --color-forest:#1f4d3a;--color-on-forest:#fff;--color-focus:#8a5a00;
   --color-surface:color-mix(in srgb,var(--color-bg) 85%,#fff);
   --color-map-from:#d7e3da;--color-map-to:#bcd0c2;
   --color-stripe-1:#c62828;--color-stripe-2:#1565c0;--color-stripe-3:#2e7d32;
@@ -16,12 +16,12 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --color-ink:#e4e6ea;--color-bg:#1b1f1d;--color-line:#343b37;--color-link:#8ab4f8;
-  --color-forest:#8db39b;--color-on-forest:#14171b;
+  --color-forest:#8db39b;--color-on-forest:#14171b;--color-focus:#ffb300;
   --color-surface:color-mix(in srgb,var(--color-bg) 85%,#000);
   --color-map-from:#262c29;--color-map-to:#1f2422}}
 :root[data-theme="dark"]{
   --color-ink:#e4e6ea;--color-bg:#1b1f1d;--color-line:#343b37;--color-link:#8ab4f8;
-  --color-forest:#8db39b;--color-on-forest:#14171b;
+  --color-forest:#8db39b;--color-on-forest:#14171b;--color-focus:#ffb300;
   --color-surface:color-mix(in srgb,var(--color-bg) 85%,#000);
   --color-map-from:#262c29;--color-map-to:#1f2422}
 *{box-sizing:border-box}
@@ -129,3 +129,12 @@ main:focus{outline:none}
 .itinerary-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .itinerary-share{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-3);margin-top:var(--space-3)}
 .itinerary-share .share{margin-top:0}
+/* Prístupnosť – ručná kontrola (T4-14) */
+/* jednotný viditeľný fokus pre všetko (odkazy, selecty, mapa) – predtým len predvolený tenký rámik prehliadača;
+   farba podľa témy má kontrast ≥ 3:1 voči pozadiu (WCAG 1.4.11), žltá #ffb300 mala na svetlom pozadí 1,6:1 */
+:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}
+.map-box:focus-visible,.maplibregl-canvas:focus-visible{outline:3px solid var(--color-focus);outline-offset:-3px}
+#load-map[aria-disabled="true"]{cursor:progress}
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.filters-status{margin:var(--space-2) 0 0;font-size:var(--text-sm)}
+
