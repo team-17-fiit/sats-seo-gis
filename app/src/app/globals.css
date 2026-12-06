@@ -44,6 +44,12 @@ main{max-width:var(--page-width);margin:0 auto;padding:0 var(--space-3) var(--sp
 .map-legend-point{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}
 /* popup MapLibre má biele pozadie aj v tmavej téme – text musí byť tmavý (T3-10) */
 .maplibregl-popup-content{color:#14221b}
+/* Zdieľať (T4-19) */
+.share{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin-top:var(--space-3)}
+.share-btn{font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:.45rem;min-height:2.5rem;padding:0 1rem;border:1px solid var(--color-line);border-radius:999px;background:var(--color-surface);color:var(--color-ink);cursor:pointer}
+.share-btn:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}
+.top .share-status{margin:0;font-size:var(--text-sm)}
+.share-url{font:inherit;font-size:var(--text-sm);flex:1 1 18rem;max-width:32rem;padding:.4rem .6rem;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink)}
 #load-map{font:inherit;font-weight:600;padding:.8rem 1.2rem;border:0;background:var(--color-forest);color:var(--color-on-forest);cursor:pointer}
 #load-map:disabled{cursor:progress}
 #load-map:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}
@@ -81,8 +87,8 @@ main{max-width:var(--page-width);margin:0 auto;padding:0 var(--space-3) var(--sp
 .theme-toggle{position:fixed;right:var(--space-3);bottom:var(--space-3);width:4.5rem;height:2.4rem;padding:0;border:1px solid var(--color-line);border-radius:999px;background:var(--color-surface);color:var(--color-ink);cursor:pointer}
 .theme-toggle:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}
 /* plynulé prepnutie témy; gradient mapy sa nedá animovať, preto sa mení okamžite */
-body,a,.map-box,.path-card,#load-map,.theme-toggle,.badge{transition:background-color var(--transition),color var(--transition),border-color var(--transition)}
-@media (prefers-reduced-motion:reduce){body,a,.map-box,.path-card,#load-map,.theme-toggle,.badge{transition:none}}
+body,a,.map-box,.path-card,#load-map,.theme-toggle,.share-btn,.badge{transition:background-color var(--transition),color var(--transition),border-color var(--transition)}
+@media (prefers-reduced-motion:reduce){body,a,.map-box,.path-card,#load-map,.theme-toggle,.share-btn,.badge{transition:none}}
 /* posuvný prepínač: gombík sa posunie doprava v tmavej téme */
 .theme-toggle span{position:absolute;top:2px;left:2px;width:calc(2.4rem - 6px);height:calc(2.4rem - 6px);display:grid;place-items:center;border-radius:50%;background:var(--color-forest);color:var(--color-on-forest);font-size:1.2rem;line-height:1;transition:transform .25s ease}
   .theme-toggle span.is-dark{transform:translateX(2.1rem)}

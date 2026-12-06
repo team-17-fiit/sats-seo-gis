@@ -7,8 +7,9 @@ import LangSwitch from '@/components/LangSwitch';
 import { poiGroupOf } from '@/lib/map/style';
 import MapLoader from '@/components/MapLoader';
 import NearbyPois from '@/components/NearbyPois';
+import ShareButton from '@/components/ShareButton';
 import Stripes from '@/components/Stripes';
-import { alternatesFor, mapTexts, pagePath, T, type Locale } from '@/lib/i18n';
+import { alternatesFor, mapTexts, pagePath, shareTexts, T, type Locale } from '@/lib/i18n';
 import { socialMetadata } from '@/lib/og';
 import { breadcrumbJsonLd, placeCrumbs } from '@/lib/breadcrumbs';
 import { getPath, trailName } from '@/lib/paths';
@@ -77,6 +78,7 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
         <LangSwitch locale={locale} kind="place" slug={p.slug} />
         <h1>{name}</h1>
         {other && other !== name && <p lang={locale === 'en' ? 'sk' : 'en'} className="muted">{other}</p>}
+        <ShareButton url={SITE_URL + pagePath(locale, 'place', p.slug)} title={name} texts={shareTexts(locale)} />
       </header>
       <main id="main" tabIndex={-1}>
         {image && (
