@@ -78,6 +78,24 @@ export function extractPage(html, urlPath) {
     role: $(el).attr('role') ?? null,
   })).get();
 
+  // Príbehová karta miesta (S4-4, T4-09) – pre kontrolu T4-12 (story-*).
+  const card = $('#story');
+  const cardText = card.children('div').first();
+  const story = card.length
+    ? {
+        labelledBy: card.attr('aria-labelledby') ?? null,
+        heading: (() => {
+          const h = card.find('h1,h2,h3,h4,h5,h6').first();
+          return h.length ? { level: Number(h.get(0).tagName.slice(1)), text: norm(h.text()), id: h.attr('id') ?? null } : null;
+        })(),
+        text: cardText.find('p').map((_, el) => norm($(el).text())).get().filter(Boolean).join(' '),
+        // jazyk textu: lang na obale textu, inak jazyk stránky
+        lang: cardText.attr('lang') ?? $('html').attr('lang') ?? null,
+        licences: card.find('a[rel~="license"]').map((_, el) => $(el).attr('href')).get(),
+        sources: card.find('.story-source a[href]').not('[rel~="license"]').map((_, el) => $(el).attr('href')).get(),
+      }
+    : null;
+
   const links = $('a[href]').map((_, el) => ({
     href: $(el).attr('href'),
     text: norm($(el).text()) || norm($(el).attr('aria-label')) || norm($(el).find('img[alt]').attr('alt')),
@@ -113,6 +131,7 @@ export function extractPage(html, urlPath) {
     roleImages,
     links,
     jsonld,
+    story,
     mainCount: $('main').length,
   };
 }
@@ -423,6 +442,16 @@ export function auditSite({ outDir, siteUrl, basePath = '', production = false, 
     for (const [h, urls] of seen) if (urls.length > 1) for (const u of urls) add('error', 'h1-duplicate', u, `rovnaký <h1> "${h}" majú aj ${urls.filter((x) => x !== u).join(', ')}`);
   }
 
+  // Ten istý príbeh na dvoch miestach v jednom jazyku = chyba pri kopírovaní textov (T4-12).
+  for (const locale of LOCALES) {
+    const seen = new Map();
+    for (const pg of indexable.filter((p) => p.locale === locale && p.story?.text)) {
+      const k = pg.story.text.toLowerCase();
+      seen.set(k, [...(seen.get(k) ?? []), pg.urlPath]);
+    }
+    for (const urls of seen.values()) if (urls.length > 1) for (const u of urls) add('error', 'story-duplicate', u, `rovnaký text príbehu majú aj ${urls.filter((x) => x !== u).join(', ')}`);
+  }
+
   // --------------------------------------------------------------------- sitemap.xml (diff s webom)
   const smFile = path.join(outDir, 'sitemap.xml');
   if (!fs.existsSync(smFile)) add('error', 'sitemap-missing', '/sitemap.xml', 'chýba sitemap.xml');
@@ -535,6 +564,7 @@ function checkStructuredData(pg, { err, warn, vocab, expected, toPath, byPath, s
   if (pg.kind === 'home' && m.url !== siteRoot + '/') err('jsonld-url', `WebSite.url "${m.url}" ≠ ${siteRoot}/`);
   if (['trail', 'place', 'peak'].includes(pg.kind) && m.name !== pg.h1[0]) err('jsonld-name', `${type}.name "${m.name}" ≠ <h1> "${pg.h1[0]}"`);
   if (['place', 'peak'].includes(pg.kind)) checkGeo(m.geo, `${type}.geo`, err, pg.kind === 'peak');
+  if (pg.kind === 'place') checkStory(pg, m, { err, warn, vocab });
   if (pg.kind === 'place' && m.sameAs) {
     for (const s of [m.sameAs].flat()) if (!/^https:\/\/www\.wikidata\.org\/wiki\/Q\d+$/.test(s) && !/^https:\/\//.test(s)) err('jsonld-sameas', `sameAs "${s}" nie je platná URL`);
   }
@@ -560,6 +590,46 @@ function checkStructuredData(pg, { err, warn, vocab, expected, toPath, byPath, s
       if (visible && visible !== items.length) err('jsonld-list-count', `ItemList má ${items.length} trás, stránka zobrazuje ${visible}`);
     }
   }
+}
+
+/**
+ * Príbehová karta (T4-12): JSON-LD Place.subjectOf (CreativeWork) sa musí zhodovať s viditeľnou kartou –
+ * štruktúrované dáta nesmú tvrdiť nič, čo na stránke nie je (a naopak), a licencia CC BY-SA vyžaduje
+ * viditeľne uviesť licenciu a každý zdroj.
+ */
+function checkStory(pg, place, { err, warn, vocab }) {
+  const works = [place.subjectOf ?? []].flat().filter((w) => w && isA(w, 'CreativeWork', vocab) && w.text);
+  const card = pg.story;
+  if (!card) {
+    if (works.length) err('story-jsonld-orphan', 'JSON-LD má príbeh (subjectOf), ale stránka príbehovú kartu nezobrazuje');
+    return;
+  }
+  // ---- viditeľná karta
+  if (!card.text) err('story-empty', 'príbehová karta nemá text');
+  if (!card.heading?.text) err('story-heading', 'príbehová karta nemá nadpis');
+  else {
+    if (card.heading.level !== 2) err('story-heading', `nadpis príbehovej karty je <h${card.heading.level}>, má byť <h2> (sekcia stránky)`);
+    if (!card.labelledBy || card.labelledBy !== card.heading.id) err('story-heading', 'sekcia karty nie je pomenovaná nadpisom (aria-labelledby)');
+  }
+  if (card.licences.length !== 1) err('story-licence', `karta má ${card.licences.length}× odkaz na licenciu (rel="license"), má mať práve 1`);
+  for (const href of card.licences) if (!/^https:\/\//.test(href)) err('story-licence', `odkaz na licenciu "${href}" nie je https`);
+  if (card.sources.length === 0) err('story-sources', 'karta neuvádza zdroj textu (odkaz v .story-source)');
+  for (const href of card.sources) if (!/^https:\/\//.test(href)) err('story-sources', `zdroj "${href}" nie je https odkaz`);
+
+  // ---- JSON-LD musí kartu opisovať
+  if (works.length !== 1) return err('story-jsonld-missing', `stránka zobrazuje príbehovú kartu, JSON-LD má ${works.length}× subjectOf CreativeWork s textom (má mať 1)`);
+  const w = works[0];
+  const flat = (x) => String(x ?? '').replace(/\s+/g, ' ').trim();
+  if (flat(w.text) !== flat(card.text)) err('story-jsonld-text', 'text príbehu v JSON-LD sa nezhoduje s textom na stránke');
+  if (w.inLanguage !== card.lang) err('story-jsonld-lang', `inLanguage "${w.inLanguage}" ≠ skutočný jazyk textu na stránke "${card.lang}"`);
+  if (card.licences.length && w.license !== card.licences[0]) err('story-jsonld-licence', `license "${w.license}" ≠ odkaz na licenciu na stránke ${card.licences[0]}`);
+  const based = [w.isBasedOn ?? []].flat();
+  const visible = new Set(card.sources);
+  for (const u of based) if (!visible.has(u)) err('story-jsonld-sources', `zdroj ${u} je v JSON-LD (isBasedOn), ale karta ho neuvádza`);
+  for (const u of visible) if (!based.includes(u)) err('story-jsonld-sources', `karta uvádza zdroj ${u}, ale JSON-LD (isBasedOn) ho nemá`);
+
+  // ---- chýbajúci preklad (T4-11): nie chyba, ale anglická stránka so slovenským textom
+  if (card.lang !== pg.locale) warn('story-untranslated', `príbeh je v jazyku "${card.lang}", stránka v "${pg.locale}" – chýba preklad`);
 }
 
 function checkGeo(geo, where, err, needElevation) {

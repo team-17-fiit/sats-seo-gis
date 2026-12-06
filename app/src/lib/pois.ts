@@ -277,5 +277,47 @@ export function poiJsonLd(p: Poi, siteUrl: string, paths: { slug: string; name_s
   if (image) data.image = image.src;
   // Väzbu miesto -> trasa nesie TouristTrip.itinerary na stránke trasy. Opačný smer (subjectOf)
   // schema.org nepovoľuje: subjectOf očakáva CreativeWork/Event, TouristTrip je Intangible.
+  const story = storyJsonLd(p, locale);
+  if (story) data.subjectOf = story;
   return data;
+}
+
+/**
+ * Príbehová karta (S4-4) ako dielo o mieste (T4-12): Place.subjectOf = CreativeWork.
+ * Nesie ten istý text, aký je na stránke (bez HTML), jeho skutočný jazyk (EN stránka bez prekladu
+ * má slovenský text), licenciu a všetky zdroje – licencia CC BY-SA vyžaduje uviesť každý.
+ * Autor je voľný text („prispievatelia Wikipédie…“), preto creditText, nie author (Person/Organization).
+ * SEO audit (scripts/seo/audit.mjs, story-*) overuje, že sa tieto údaje zhodujú s viditeľnou kartou.
+ */
+export function storyJsonLd(p: Poi, locale: Locale = 'sk'): Record<string, unknown> | null {
+  const card = poiStory(p, locale);
+  if (!card) return null;
+  const work: Record<string, unknown> = {
+    '@type': 'CreativeWork',
+    name: `${T[locale].storyHeading}: ${poiName(p, locale)}`,
+    text: storyPlainText(card.paragraphs),
+    inLanguage: card.lang,
+    license: card.source.licenceUrl,
+    isBasedOn: card.source.links.map((l) => l.url),
+  };
+  if (card.source.author) work.creditText = card.source.author;
+  if (card.image) {
+    work.image = {
+      '@type': 'ImageObject',
+      contentUrl: card.image.src,
+      ...(card.image.licenceUrl ? { license: card.image.licenceUrl } : {}),
+      ...(card.image.author ? { creditText: card.image.author } : {}),
+    };
+  }
+  return work;
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' };
+
+/** Text karty bez HTML značiek (text v stories.json smie obsahovať <b>, <a> …), odseky oddelené prázdnym riadkom. */
+export function storyPlainText(paragraphs: string[]): string {
+  return paragraphs
+    .map((x) => x.replace(/<[^>]*>/g, '').replace(/&(#39|[a-z]+);/g, (m, e: string) => ENTITIES[e] ?? m).replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n\n');
 }

@@ -545,3 +545,92 @@ describe('adresy webu a nasadenie (prevzaté z T3-06)', () => {
     expect(p.hasPlaceholder).toBe(true);
   });
 });
+
+// ----------------------------------------------------------------------------- príbehová karta (T4-12)
+describe('príbehová karta miesta (T4-12)', () => {
+  const LICENCE = 'https://creativecommons.org/licenses/by-sa/4.0/';
+  const SRC = 'https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)';
+  const TEXT_SK = 'Hrad stojí na brale nad sútokom Dunaja a Moravy.';
+  const TEXT_EN = 'The castle stands on a cliff above the Danube and Morava.';
+
+  /** HTML karty tak, ako ju vykreslí StoryCard. */
+  const card = ({ lang, text = TEXT_SK, heading = '<h2 id="story-heading">Príbeh miesta</h2>', labelledBy = 'story-heading', sources = [SRC], licence = [LICENCE] } = {}) =>
+    `<section class="story-card" aria-labelledby="${labelledBy}" id="story">${heading}<div${lang ? ` lang="${lang}"` : ''}><p>${text}</p></div>` +
+    `<p class="note story-source">Zdroj: ${sources.map((u) => `<a href="${u}" rel="noopener noreferrer">Wikipédia</a>`).join(', ')} · ` +
+    `${licence.map((u) => `<a href="${u}" rel="license noopener noreferrer">CC BY-SA 4.0</a>`).join(' ')}</p></section>`;
+  /** JSON-LD miesta s príbehom (subjectOf), `w` prepíše časti diela. */
+  const placeLd = (l, w = {}) => [
+    JSON.stringify(mainEntity('sk', 'home')),
+    JSON.stringify(crumbsFor(l, 'place')),
+    JSON.stringify({
+      ...mainEntity(l, 'place'),
+      subjectOf: { '@type': 'CreativeWork', name: 'Príbeh miesta', text: TEXT_SK, inLanguage: 'sk', license: LICENCE, isBasedOn: [SRC], creditText: 'prispievatelia Wikipédie', ...w },
+    }),
+  ];
+  /** Miniweb s kartou na SK aj EN stránke miesta (EN bez prekladu, so slovenským textom). */
+  const site = ({ sk = {}, en = {} } = {}) =>
+    makeSite(() => {}, {
+      '/miesta/p1/': { body: card(sk.card), jsonld: placeLd('sk', sk.work), ...sk.page },
+      '/en/places/p1/': { body: card({ lang: 'sk', ...en.card }), jsonld: placeLd('en', en.work), ...en.page },
+    });
+  const warnRules = (res) => [...new Set(res.findings.filter((f) => f.level === 'warn').map((f) => f.rule))].sort();
+
+  it('karta a JSON-LD, ktoré si zodpovedajú, sú bez chýb; EN bez prekladu je len varovanie', () => {
+    const res = run(site());
+    expect(errorRules(res)).toEqual([]);
+    expect(warnRules(res)).toEqual(['story-untranslated']);
+    expect(res.findings.find((f) => f.rule === 'story-untranslated')?.url).toBe('/en/places/p1/');
+  });
+
+  it('preložený príbeh (inLanguage en, bez lang na texte) nehlási ani varovanie', () => {
+    const res = run(site({ en: { card: { lang: undefined, text: TEXT_EN }, work: { text: TEXT_EN, inLanguage: 'en' } } }));
+    expect(errorRules(res)).toEqual([]);
+    expect(warnRules(res)).toEqual([]);
+  });
+
+  it('JSON-LD vykreslený z dát webu (poiJsonLd) prejde kontrolou schema.org', async () => {
+    const { poiJsonLd } = await import('../../src/lib/pois.ts');
+    const poi = {
+      slug: 'p1', name_sk: 'Devínsky hrad', name_en: 'Devín castle', category: 'castle', lat: 48.17, lon: 16.98,
+      story: { text_sk: TEXT_SK, sources: [{ title: 'Wikipédia', url: SRC }], licence: 'CC BY-SA 4.0', licence_url: LICENCE, author: 'prispievatelia Wikipédie' },
+    };
+    for (const l of ['sk', 'en']) {
+      const ld = poiJsonLd(poi, SITE, [], l);
+      expect(validateJsonLd(ld).filter((f) => f.level === 'error'), l).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['karta bez príbehu v JSON-LD', { sk: { work: { text: undefined } } }, 'story-jsonld-missing'],
+    ['iný text v JSON-LD ako na stránke', { sk: { work: { text: 'Iný text.' } } }, 'story-jsonld-text'],
+    ['inLanguage nesedí s jazykom textu', { en: { work: { inLanguage: 'en' } } }, 'story-jsonld-lang'],
+    ['EN stránka so slovenským textom bez lang="sk"', { en: { card: { lang: undefined } } }, 'story-jsonld-lang'],
+    ['iná licencia v JSON-LD', { sk: { work: { license: 'https://creativecommons.org/licenses/by/4.0/' } } }, 'story-jsonld-licence'],
+    ['zdroj len v JSON-LD', { sk: { work: { isBasedOn: [SRC, 'https://sk.wikipedia.org/wiki/Morava'] } } }, 'story-jsonld-sources'],
+    ['zdroj len na stránke', { sk: { card: { sources: [SRC, 'https://sk.wikipedia.org/wiki/Morava'] } } }, 'story-jsonld-sources'],
+    ['bez odkazu na licenciu', { sk: { card: { licence: [] } } }, 'story-licence'],
+    ['licencia cez http', { sk: { card: { licence: ['http://creativecommons.org/licenses/by-sa/4.0/'] }, work: { license: 'http://creativecommons.org/licenses/by-sa/4.0/' } } }, 'story-licence'],
+    ['bez zdroja', { sk: { card: { sources: [] }, work: { isBasedOn: undefined } } }, 'story-sources'],
+    ['nadpis karty <h3>', { sk: { card: { heading: '<h3 id="story-heading">Príbeh miesta</h3>' } } }, 'story-heading'],
+    ['sekcia nepomenovaná nadpisom', { sk: { card: { labelledBy: 'iny' } } }, 'story-heading'],
+    ['prázdna karta', { sk: { card: { text: '' }, work: { text: ' ' } } }, 'story-empty'],
+  ])('%s -> %s', (_name, o, rule) => {
+    expect(errorRules(run(site(o)))).toContain(rule);
+  });
+
+  it('príbeh v JSON-LD bez karty na stránke -> story-jsonld-orphan', () => {
+    const dir = makeSite(() => {}, { '/miesta/p1/': { jsonld: placeLd('sk') } });
+    expect(errorRules(run(dir))).toEqual(['story-jsonld-orphan']);
+  });
+
+  it('rovnaký text príbehu na dvoch miestach v jednom jazyku -> story-duplicate', () => {
+    const dir = makeSite(() => {}, {
+      '/miesta/p1/': { body: card(), jsonld: placeLd('sk') },
+      '/trasy/t1/': { body: card() },
+    });
+    const res = run(dir);
+    expect(errorRules(res)).toContain('story-duplicate');
+    // tá istá slovenská karta na SK a EN stránke (chýbajúci preklad) duplicitou nie je
+    expect(errorRules(run(site()))).not.toContain('story-duplicate');
+  });
+});
