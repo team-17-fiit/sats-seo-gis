@@ -1,0 +1,7 @@
+# Build kontext API (backend/Dockerfile, kontext = koreň repa): len to, čo image potrebuje.
+*
+!backend/requirements.txt
+!backend/app/
+!backend/pipelines/
+!data/seed/
+**/__pycache__
