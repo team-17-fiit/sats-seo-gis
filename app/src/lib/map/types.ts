@@ -45,6 +45,11 @@ export type TilesLayerSpec = {
    * stránka trasy kreslí svoju čiaru sama a cudzie trasy bez legendy by mýlili.
    */
   paths?: readonly string[];
+  /**
+   * Od akého zoomu kresliť miesta z vrstvy `pois`. Bez hodnoty od najmenšieho (úvodná mapa); na stránkach
+   * trás a miest až po priblížení, aby v prehľade neboli vlajkové miesta z celého Slovenska.
+   */
+  poisMinZoom?: number;
 };
 
 export type LayerSpec =

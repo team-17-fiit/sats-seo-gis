@@ -15,7 +15,7 @@ import {
   type TrailPath,
 } from '@/lib/paths';
 import { SITE_URL, TILES_URL, withBasePath } from '@/lib/site';
-import { surroundingsLayers } from '@/lib/map/surroundings';
+import { SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
 
 function description(p: TrailPath, locale: Locale): string {
   const name = trailName(p, locale);
@@ -92,8 +92,9 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
             center={view.center}
             zoom={view.zoom}
             layers={[
-              // okolie z dlaždíc (T4-03): pamiatky v okolí pod čiarou a zastávkami; cudzie trasy nie (nie sú v legende)
-              ...surroundingsLayers(TILES_URL, []),
+              // okolie z dlaždíc (T4-03): pamiatky v okolí pod čiarou a zastávkami, až po priblížení;
+              // cudzie trasy nie (nie sú v legende)
+              ...surroundingsLayers(TILES_URL, { paths: [], poisMinZoom: SURROUNDINGS_MIN_ZOOM }),
               // geometria sa stiahne až po kliknutí na mapu (nie je v HTML) – app/geo/trasy/[file]/route.ts
               { id: 'path-line', kind: 'line', color: p.colour, dataUrl: withBasePath(`/geo/trasy/${p.slug}.json`) },
               { id: 'path-stops', kind: 'points', color: p.colour, data: stopsToGeoJSON(localizeStops(p, locale)), cluster: true },

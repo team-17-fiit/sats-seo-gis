@@ -161,6 +161,7 @@ export class MapLibreAdapter implements MapAdapter {
       type: 'circle',
       source: spec.id,
       'source-layer': 'pois',
+      ...(spec.poisMinZoom !== undefined && { minzoom: spec.poisMinZoom }),
       paint: {
         'circle-radius': ['case', ['==', ['get', 'tier'], 1], 6, 4],
         // farba podľa skupiny kategórie (T3-10, lib/map/style.ts)

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import JsonLd from '@/components/JsonLd';
 import LangSwitch from '@/components/LangSwitch';
 import { POI_GROUPS, poiGroupOf } from '@/lib/map/style';
-import { surroundingsLayers } from '@/lib/map/surroundings';
+import { SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
 import MapLoader from '@/components/MapLoader';
 import NearbyPois from '@/components/NearbyPois';
 import Stripes from '@/components/Stripes';
@@ -140,7 +140,7 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
             zoom={13}
             layers={[
               // okolie z dlaždíc (T4-03): trasy cez miesto a ďalšie miesta v okolí, pod bodom stránky
-              ...surroundingsLayers(TILES_URL, p.paths),
+              ...surroundingsLayers(TILES_URL, { paths: p.paths, poisMinZoom: SURROUNDINGS_MIN_ZOOM }),
               { id: 'poi', kind: 'points', color: poiGroupOf(p.category).color, data: poiToGeoJSON(p, locale) },
             ]}
             // legenda (T3-10): farba bodu = skupina kategórie, rovnaká ako na úvodnej mape a pri trasách;
