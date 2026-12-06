@@ -12,6 +12,10 @@ export const withBasePath = (path: string): string => `${BASE_PATH}${path}`;
 // Lokálne a v CI súbor nie je, mapa vtedy kreslí len vrstvy z JSON ako doteraz.
 export const TILES_URL = process.env.NEXT_PUBLIC_TILES === '1' ? withBasePath('/tiles/sats.pmtiles') : null;
 
+// Podkladová mapa Slovenska (T4-01): výrez Protomaps, ktorý Deploy stiahne z GitHub Release `basemap`
+// a nastaví NEXT_PUBLIC_BASEMAP=1. Štýl, ktorý ju použije namiesto OpenFreeMap, pribudne v T4-02.
+export const BASEMAP_URL = process.env.NEXT_PUBLIC_BASEMAP === '1' ? withBasePath('/tiles/basemap.pmtiles') : null;
+
 export type SiteVerification = { google?: string; other?: Record<string, string> };
 
 export function siteVerification(google?: string, bing?: string): SiteVerification | undefined {

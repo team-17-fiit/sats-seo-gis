@@ -67,8 +67,12 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
    Nasadenie (workflow Deploy) nemá DB: zo snapshotu po overení SHA256 (`export_tiles --from-snapshot`) vyrobí
    `app/public/tiles/sats.pmtiles` a vedľa neho zverejní `manifest.json` (kontrolný súčet dát nasadenia).
    To isté overuje CI job `tiles` pri každom PR (aj veľkosť archívu do 40 MB). Mapa na úvodnej stránke z dlaždíc
-   kreslí trasy a miesta (T3-09). Podkladová mapa je zatiaľ z OpenFreeMap. Lokálne súbor nie je a mapa kreslí
-   len vrstvy z JSON.
+   kreslí trasy a miesta (T3-09). Lokálne súbor nie je a mapa kreslí len vrstvy z JSON.
+7. **Podkladová mapa** (T4-01) – workflow **Basemap** (sám po merge a raz mesačne, alebo ručne v Actions › Basemap) vyreže z denného
+   buildu Protomaps basemap (OSM + Natural Earth) Slovensko s ~10 km okolím (`data/basemap/slovakia-region.geojson`) do `basemap-sk.pmtiles` (`pmtiles extract`, cez HTTP
+   Range – nesťahuje celú planétu) a nahrá ho do GitHub Release `basemap` (súbor má desiatky MB, do gitu nepatrí).
+   Po dobehnutí sa spustí Deploy, ktorý ho stiahne do `app/public/tiles/basemap.pmtiles` a nastaví `NEXT_PUBLIC_BASEMAP=1`; zoom sa vyberie sám (najväčší z z12–z15 v rozpočte). Rozpočet 300 MB
+   (GitHub Pages má limit 1 GB na celý web). Kým štýl nad ním nie je hotový (T4-02), mapa používa OpenFreeMap.
 
 ## Spustenie s databázou (Git Bash, voliteľné)
 
