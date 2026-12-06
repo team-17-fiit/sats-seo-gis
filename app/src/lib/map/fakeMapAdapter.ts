@@ -8,6 +8,7 @@ export class FakeMapAdapter implements MapAdapter {
   layers: LayerSpec[] = [];
   destroyed = false;
   private handlers = new Set<(id: string) => void>();
+  private mapHandlers = new Set<(lngLat: LngLat) => void>();
 
   async mount(_el: HTMLElement, opts: MapOptions): Promise<void> {
     this.mounted = opts;
@@ -32,8 +33,19 @@ export class FakeMapAdapter implements MapAdapter {
     this.handlers.forEach((cb) => cb(id));
   }
 
+  onMapClick(cb: (lngLat: LngLat) => void): Unsubscribe {
+    this.mapHandlers.add(cb);
+    return () => this.mapHandlers.delete(cb);
+  }
+
+  /** Testovacia pomôcka: nasimuluje klik na voľné miesto mapy. */
+  clickAt(lngLat: LngLat): void {
+    this.mapHandlers.forEach((cb) => cb(lngLat));
+  }
+
   destroy(): void {
     this.destroyed = true;
     this.handlers.clear();
+    this.mapHandlers.clear();
   }
 }
