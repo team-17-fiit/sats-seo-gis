@@ -3,7 +3,7 @@
 // Farby sa nesmú biť s farbami trás (paths.json: červená, fialová, oranžová, modrá, zelená, svetlomodrá,
 // hnedá) ani s jantárovým okrajom UNESCO – kontroluje to style.test.ts.
 
-export type PoiGroupId = 'heritage' | 'towns' | 'nature' | 'other';
+export type PoiGroupId = 'heritage' | 'towns' | 'nature' | 'services' | 'other';
 
 export type PoiGroup = { id: PoiGroupId; color: string; categories: readonly string[] };
 
@@ -14,11 +14,16 @@ export const POI_GROUPS: readonly PoiGroup[] = [
   { id: 'towns', color: '#546e7a', categories: ['town', 'village', 'museum'] },
   // prírodné miesta
   { id: 'nature', color: '#00796b', categories: ['nature', 'cave', 'gorge', 'lake', 'viewpoint', 'trailhead', 'peak'] },
+  // služby pri trase – reštaurácie, ubytovanie, toalety… (T4-02: pripravené, kategórie pribudnú so story SATSS-115)
+  { id: 'services', color: '#5e35b1', categories: [] },
   // kúpele, vinárstva, vodné diela, prístavy a všetko ostatné
   { id: 'other', color: '#827717', categories: ['spa', 'winery', 'dam', 'port'] },
 ];
 
-const OTHER = POI_GROUPS[POI_GROUPS.length - 1];
+const OTHER = POI_GROUPS.find((g) => g.id === 'other') as PoiGroup;
+
+/** Skupiny do legendy – len tie, ktoré už majú nejakú kategóriu (prázdna skupina by v legende mýlila). */
+export const LEGEND_GROUPS: readonly PoiGroup[] = POI_GROUPS.filter((g) => g.categories.length > 0);
 
 /** Vrcholy (Najvyššie vrcholy) – tmavé, aby sa nepliedli s červenou trasou Hlavná os. */
 export const PEAK_COLOR = '#212121';

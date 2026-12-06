@@ -2,18 +2,22 @@
 // angličtina má vlastné adresy pod /en/ s anglickými segmentmi (lepšie pre vyhľadávanie v EN).
 //   sk: /            /trasy/   /trasy/<slug>/       /miesta/<slug>/       /vrcholy/<slug>/
 //   en: /en/         /en/trails/ /en/trails/<slug>/  /en/places/<slug>/    /en/peaks/<slug>/
+//   itinerár (T4-18): /itinerar/  ·  /en/itinerary/   (zastávky sú v query ?i=…, pozri lib/itinerary.ts)
 // Next.js pri `output: 'export'` nepodporuje vstavané i18n routovanie, preto je mapovanie tu.
+import { plural, type PluralForms } from './plural';
+
+export { plural, type PluralForms };
 
 export type Locale = 'sk' | 'en';
 export const LOCALES: Locale[] = ['sk', 'en'];
 export const DEFAULT_LOCALE: Locale = 'sk';
 
 /** Druh stránky – rovnaký obsah má v každom jazyku inú adresu. */
-export type PageKind = 'home' | 'trails' | 'trail' | 'place' | 'peak';
+export type PageKind = 'home' | 'trails' | 'trail' | 'place' | 'peak' | 'itinerary';
 
 const BASE: Record<Locale, Record<PageKind, string>> = {
-  sk: { home: '/', trails: '/trasy/', trail: '/trasy/', place: '/miesta/', peak: '/vrcholy/' },
-  en: { home: '/en/', trails: '/en/trails/', trail: '/en/trails/', place: '/en/places/', peak: '/en/peaks/' },
+  sk: { home: '/', trails: '/trasy/', trail: '/trasy/', place: '/miesta/', peak: '/vrcholy/', itinerary: '/itinerar/' },
+  en: { home: '/en/', trails: '/en/trails/', trail: '/en/trails/', place: '/en/places/', peak: '/en/peaks/', itinerary: '/en/itinerary/' },
 };
 
 /** Hodnoty atribútu hreflang (BCP 47). */
@@ -39,19 +43,6 @@ export function alternatesFor(locale: Locale, kind: PageKind, slug?: string) {
 }
 
 export const OG_LOCALE: Record<Locale, string> = { sk: 'sk_SK', en: 'en_GB' };
-
-export type PluralForms = { one: string; few?: string; other: string };
-
-const PLURAL_RULES: Record<Locale, Intl.PluralRules> = {
-  sk: new Intl.PluralRules('sk'),
-  en: new Intl.PluralRules('en'),
-};
-
-export function plural(locale: Locale, n: number, forms: PluralForms): string {
-  const category = PLURAL_RULES[locale].select(n);
-  const word = category === 'one' ? forms.one : category === 'few' ? (forms.few ?? forms.other) : forms.other;
-  return `${n} ${word}`;
-}
 
 const SK_STOPS: PluralForms = { one: 'zastávka', few: 'zastávky', other: 'zastávok' };
 const SK_TRAILS: PluralForms = { one: 'trasa', few: 'trasy', other: 'trás' };
@@ -90,7 +81,7 @@ const sk = {
   mainNav: 'Hlavná navigácia',
   peaksMap: 'Mapa vrcholov',
   legendPeaks: 'Vrcholy',
-  legendGroups: { heritage: 'Hrady a pamiatky', towns: 'Mestá a múzeá', nature: 'Príroda', other: 'Kúpele, víno a iné' },
+  legendGroups: { heritage: 'Hrady a pamiatky', towns: 'Mestá a múzeá', nature: 'Príroda', services: 'Služby', other: 'Kúpele, víno a iné' },
   trailsHeading: 'Tematické trasy',
   stops: (n: number) => plural('sk', n, SK_STOPS),
   peaksHeading: 'Najvyššie vrcholy',
@@ -170,6 +161,39 @@ const sk = {
   shareCopied: 'Odkaz je skopírovaný.',
   shareFailed: 'Odkaz sa nepodarilo skopírovať, skopírujte ho ručne.',
   shareUrlLabel: 'Odkaz na túto stránku',
+  // itinerár (T4-18)
+  itineraryNav: 'Plánovač výletu',
+  itineraryTitle: 'Plánovač výletu po Slovensku',
+  itineraryDescription:
+    'Poskladajte si výlet z hradov, múzeí, kúpeľov a prírody na tematických trasách Slovenska. Itinerár sa uloží do odkazu, ktorý môžete poslať ďalej.',
+  itineraryH1: 'Plánovač výletu',
+  itineraryLead: 'Vyberte miesta alebo zastávky celej trasy, zoraďte ich a pošlite odkaz. Itinerár je uložený v adrese stránky – bez registrácie.',
+  fromTrail: 'Naplánovať výlet z tejto trasy',
+  itineraryAdd: 'Pridať do itinerára',
+  itineraryPlace: 'Miesto',
+  itineraryPlaceButton: 'Pridať miesto',
+  itineraryTrail: 'Zastávky trasy',
+  itineraryTrailButton: 'Pridať zastávky trasy',
+  itineraryChoose: '– vyberte –',
+  itineraryHeading: 'Môj itinerár',
+  itineraryEmpty: 'Itinerár je zatiaľ prázdny. Pridajte miesto alebo zastávky celej trasy.',
+  itineraryUp: 'Vyššie',
+  itineraryDown: 'Nižšie',
+  itineraryRemove: 'Odobrať',
+  itineraryClear: 'Vymazať itinerár',
+  itineraryShareLabel: 'Odkaz na itinerár',
+  // hlásenia plánovača: {count} = „3 miesta“, {name} = názov miesta; dosadí ich klient (lib/plural.ts)
+  itinerarySummaryKm: '{count} · ≈ {km} km vzdušnou čiarou',
+  itineraryAdded: '{name} je v itinerári ({count}).',
+  itineraryAddedMany: 'Pridané zastávky trasy: {added}. V itinerári je {count}.',
+  itineraryAlready: '{name} už v itinerári je.',
+  itineraryFull: 'Itinerár má najviac {max} zastávok.',
+  itineraryRemoved: '{name} je odobraté z itinerára (zostáva {count}).',
+  itineraryMoved: '{name} je teraz {pos}. z {total}.',
+  itineraryCleared: 'Itinerár je vymazaný.',
+  itineraryLoaded: 'Itinerár z odkazu: {count}.',
+  itineraryDropped: 'Niektoré miesta z odkazu sme nenašli a vynechali (počet: {dropped}).',
+  ogItinerary: 'Itinerár v odkaze',
 };
 
 export type Dict = typeof sk;
@@ -187,7 +211,7 @@ const en: Dict = {
   mainNav: 'Main navigation',
   peaksMap: 'Map of peaks',
   legendPeaks: 'Peaks',
-  legendGroups: { heritage: 'Castles and heritage', towns: 'Towns and museums', nature: 'Nature', other: 'Spas, wine and more' },
+  legendGroups: { heritage: 'Castles and heritage', towns: 'Towns and museums', nature: 'Nature', services: 'Services', other: 'Spas, wine and more' },
   trailsHeading: 'Thematic trails',
   stops: (n: number) => plural('en', n, EN_STOPS),
   peaksHeading: 'Highest peaks',
@@ -266,6 +290,37 @@ const en: Dict = {
   shareCopied: 'Link copied.',
   shareFailed: 'The link could not be copied, please copy it manually.',
   shareUrlLabel: 'Link to this page',
+  itineraryNav: 'Trip planner',
+  itineraryTitle: 'Trip planner for Slovakia',
+  itineraryDescription:
+    'Put together a trip from castles, museums, spas and nature on the thematic trails of Slovakia. The itinerary is saved in a link you can pass on.',
+  itineraryH1: 'Trip planner',
+  itineraryLead: 'Pick places or the stops of a whole trail, put them in order and send the link. The itinerary is stored in the page address – no sign-up.',
+  fromTrail: 'Plan a trip from this trail',
+  itineraryAdd: 'Add to itinerary',
+  itineraryPlace: 'Place',
+  itineraryPlaceButton: 'Add place',
+  itineraryTrail: 'Stops of a trail',
+  itineraryTrailButton: 'Add trail stops',
+  itineraryChoose: '– choose –',
+  itineraryHeading: 'My itinerary',
+  itineraryEmpty: 'The itinerary is empty. Add a place or the stops of a whole trail.',
+  itineraryUp: 'Up',
+  itineraryDown: 'Down',
+  itineraryRemove: 'Remove',
+  itineraryClear: 'Clear itinerary',
+  itineraryShareLabel: 'Link to the itinerary',
+  itinerarySummaryKm: '{count} · ≈ {km} km as the crow flies',
+  itineraryAdded: '{name} added ({count} in the itinerary).',
+  itineraryAddedMany: 'Trail stops added: {added}. The itinerary has {count}.',
+  itineraryAlready: '{name} is already in the itinerary.',
+  itineraryFull: 'An itinerary has at most {max} stops.',
+  itineraryRemoved: '{name} removed ({count} left).',
+  itineraryMoved: '{name} is now {pos} of {total}.',
+  itineraryCleared: 'The itinerary is cleared.',
+  itineraryLoaded: 'Itinerary from the link: {count}.',
+  itineraryDropped: 'Some places from the link could not be found and were left out ({dropped}).',
+  ogItinerary: 'Itinerary in a link',
 };
 
 export const T: Record<Locale, Dict> = { sk, en };
@@ -280,6 +335,38 @@ export function pick(locale: Locale, skText: string, enText: string | null | und
 export function shareTexts(locale: Locale) {
   const t = T[locale];
   return { button: t.share, copied: t.shareCopied, failed: t.shareFailed, urlLabel: t.shareUrlLabel };
+}
+
+/** Texty plánovača itinerára (T4-18) – klientsky komponent dostane len tieto (iba reťazce, dajú sa poslať ako props). */
+export function itineraryTexts(locale: Locale) {
+  const t = T[locale];
+  return {
+    add: t.itineraryAdd,
+    place: t.itineraryPlace,
+    placeButton: t.itineraryPlaceButton,
+    trail: t.itineraryTrail,
+    trailButton: t.itineraryTrailButton,
+    choose: t.itineraryChoose,
+    heading: t.itineraryHeading,
+    empty: t.itineraryEmpty,
+    up: t.itineraryUp,
+    down: t.itineraryDown,
+    remove: t.itineraryRemove,
+    clear: t.itineraryClear,
+    summaryKm: t.itinerarySummaryKm,
+    added: t.itineraryAdded,
+    addedMany: t.itineraryAddedMany,
+    already: t.itineraryAlready,
+    full: t.itineraryFull,
+    removed: t.itineraryRemoved,
+    moved: t.itineraryMoved,
+    cleared: t.itineraryCleared,
+    loaded: t.itineraryLoaded,
+    dropped: t.itineraryDropped,
+    shareLabel: t.itineraryShareLabel,
+    /** tvary slova „miesto“ pre {count} */
+    places: locale === 'en' ? EN_PLACES : SK_PLACES,
+  };
 }
 
 export function mapTexts(locale: Locale) {

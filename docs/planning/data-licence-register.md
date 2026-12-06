@@ -31,8 +31,9 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `sopsr` | ŠOP SR – chránené územia VCHÚ a MCHÚ (WFS `chranene_objekty`) | CC-BY-4.0 | názov chráneného územia pri POI | `protected_area` | ročne | ✅ `load_sopsr` (T2-08) |
 | `pusr` | Pamiatkový úrad SR – PAMIS WFS (pamiatkové rezervácie, zóny, UNESCO lokality) | CC-BY-4.0 | názov pamiatkového územia pri POI | `heritage_area` | ročne | ✅ `load_pusr` (T2-08) |
 | `team_curated` | Kurátorské dáta tímu (`data/seed/paths.json`, `peaks.geojson`) | CC-BY-4.0 | 7 trás, zastávky, vrcholy | `path`, `poi`, `poi_path` | priebežne | ✅ seed |
-| `openfreemap` | OpenFreeMap štýl „liberty“ (dlaždice z OSM) | ODbL-1.0 | podkladová mapa, kým nie je štýl nad vlastnou (T4-02) | – (runtime) | – | ✅ dočasné |
-| `protomaps` | Protomaps basemap – denný build planéty, výrez SR + 10 km (`pmtiles extract --region`) | ODbL-1.0 (OSM) + PD (Natural Earth) | vlastná podkladová mapa (T4-01) | – (súbor `basemap.pmtiles`) | mesačne a po zmene workflow Basemap (automaticky) | ✅ výrez, štýl v T4-02 |
+| `openfreemap` | OpenFreeMap štýl „liberty“ (dlaždice z OSM) | ODbL-1.0 | záložná podkladová mapa pri lokálnom vývoji bez `basemap.pmtiles` | – (runtime) | – | ✅ len vývoj |
+| `protomaps` | Protomaps basemap – denný build planéty, výrez SR + 10 km (`pmtiles extract --region`) | ODbL-1.0 (OSM) + PD (Natural Earth) | vlastná podkladová mapa (T4-01) | – (súbor `basemap.pmtiles`) | mesačne a po zmene workflow Basemap (automaticky) | ✅ výrez (T4-01), štýl (T4-02) |
+| `basemaps_assets` | Písma Noto Sans (Regular, Medium, Italic) a ikony štýlu – `protomaps/basemaps-assets` | OFL-1.1 (písma) | popisy a ikony podkladovej mapy (T4-02) | – (súbory `/map/`) | pri zmene commitu v `fetch-map-assets.mjs` | ✅ |
 
 ## Odvodené exporty
 

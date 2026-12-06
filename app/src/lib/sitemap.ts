@@ -11,6 +11,7 @@ export function allPages(): { kind: PageKind; slug?: string }[] {
   return [
     { kind: 'home' },
     { kind: 'trails' },
+    { kind: 'itinerary' }, // plánovač (T4-18); itinerár je v query, v sitemap je len čistá adresa
     ...getPaths().map((p) => ({ kind: 'trail' as const, slug: p.slug })),
     ...getPois().map((p) => ({ kind: 'place' as const, slug: p.slug })),
     ...getPeaks().map((p) => ({ kind: 'peak' as const, slug: p.slug })),

@@ -38,6 +38,8 @@ __pycache__/
 # lokálne nástroje (napr. osm2pgsql pre Windows)
 .tools/
 seo-report/
+# písma a ikony podkladovej mapy (T4-02) – sťahuje ich `npm run map-assets`
+app/public/map/
 
 # výsledky k6 (T4-13) – súhrn ide do CI artefaktu a do docs/k6-testing.md
 backend/load/results/

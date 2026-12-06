@@ -51,6 +51,7 @@ pýta vždy na ten istý rozsah.
 
 ## Čo ostáva (návrh úloh)
 
-1. **T4-01/T4-02:** vlastná podkladová mapa, štýl, písma a ikony na našom webe – bez nich offline mapa nefunguje (zistenie 7).
-2. Potom rozšíriť SW o štýl a podkladové dlaždice (rovnaký `handleTilesRequest`, ak budú tiež `.pmtiles`).
+1. ✅ **T4-01/T4-02:** vlastná podkladová mapa (`basemap.pmtiles`), štýl v kóde, písma a ikony na našom webe.
+2. ✅ SW: podkladová mapa ide cez ten istý `handleTilesRequest`, písma a ikony `/map/` cache-first (`sats-map-v1`, T4-02).
+   Overené v Chrome: navštívená stránka miesta zobrazí mapu aj bez pripojenia.
 3. Offline balíček regiónu (ADR-0002, LS): tlačidlo „uložiť trasu offline“ stiahne kúsky dlaždíc okolo trasy vopred.

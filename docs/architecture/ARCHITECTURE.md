@@ -31,6 +31,11 @@ filtre `/api/v1/regions` (kraje) a `/api/v1/categories` (kategórie s počtom mi
 krajov Natural Earth; miesto tesne za zjednodušenou hranicou (do 2 km) dostane najbližší kraj, miesta v zahraničí
 kraj nemajú. Názvy krajov a kategórií SK/EN sú v `data/seed/regions.json` a `data/seed/categories.json`.
 
+**Itinerár bez servera (T4-18):** plánovač výletu (`/itinerar/`, `/en/itinerary/`) ukladá itinerár len do adresy
+(`?i=devin,bojnicky-zamok` – slugy miest v poradí), nie do databázy ani cookies. Stránka je statická, adresu číta
+prehliadač a každú zmenu do nej hneď zapíše; odkaz je teda zároveň uložený aj zdieľaný itinerár. Logika:
+`app/src/lib/itinerary.ts`. Canonical aj sitemap majú len čistú adresu bez itinerára.
+
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.
 
@@ -72,7 +77,15 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
    buildu Protomaps basemap (OSM + Natural Earth) Slovensko s ~10 km okolím (`data/basemap/slovakia-region.geojson`) do `basemap-sk.pmtiles` (`pmtiles extract`, cez HTTP
    Range – nesťahuje celú planétu) a nahrá ho do GitHub Release `basemap` (súbor má desiatky MB, do gitu nepatrí).
    Po dobehnutí sa spustí Deploy, ktorý ho stiahne do `app/public/tiles/basemap.pmtiles` a nastaví `NEXT_PUBLIC_BASEMAP=1`; zoom sa vyberie sám (najväčší z z12–z15 v rozpočte). Rozpočet 300 MB
-   (GitHub Pages má limit 1 GB na celý web). Kým štýl nad ním nie je hotový (T4-02), mapa používa OpenFreeMap.
+   (GitHub Pages má limit 1 GB na celý web).
+8. **Štýl podkladovej mapy** (T4-02) – `npm run map-assets` (`scripts/fetch-map-assets.mjs`) stiahne písma (Noto Sans,
+   OFL) a ikony z `protomaps/basemaps-assets` (pevný commit) a `scripts/build-map-style.mjs` vygeneruje štýl
+   `style-{sk,en}.json` – vrstvy `@protomaps/basemaps` (svetlý štýl, názvy SK/EN, zvýraznené chodníky a cyklotrasy)
+   nad `basemap.pmtiles`. Všetko ide do `app/public/map/` (v gite nie je, ~14 MB, Deploy to spraví sám). Štýl je JSON,
+   nie JavaScript – knižnica štýlu sa do prehliadača neposiela (rozpočet MapLibre); `lib/map/basemapStyle.ts` len
+   doplní adresu webu. Mapa tak nepotrebuje žiadny cudzí server a service worker ju
+   vie ukázať aj offline (`sats-tiles-v1` + `sats-map-v1`, T4-08). Bez `NEXT_PUBLIC_BASEMAP` (lokálny vývoj)
+   zostáva záložne OpenFreeMap.
 
 ## Spustenie s databázou (Git Bash, voliteľné)
 
