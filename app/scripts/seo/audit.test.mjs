@@ -171,6 +171,8 @@ describe('SEO audit – správny web', () => {
     expect(classify('/trasy/cesta-marie/')).toEqual({ locale: 'sk', kind: 'trail', slug: 'cesta-marie' });
     expect(classify('/en/places/devin/')).toEqual({ locale: 'en', kind: 'place', slug: 'devin' });
     expect(classify('/vrcholy/rysy/')).toEqual({ locale: 'sk', kind: 'peak', slug: 'rysy' });
+    expect(classify('/itinerar/')).toEqual({ locale: 'sk', kind: 'itinerary' });
+    expect(classify('/en/itinerary/')).toEqual({ locale: 'en', kind: 'itinerary' });
     expect(classify('/nieco/ine/')).toEqual({ locale: 'sk', kind: 'other' });
   });
 

@@ -36,12 +36,13 @@ export function classify(urlPath) {
   const rest = en ? p.slice(3) : p;
   const seg = rest.split('/').filter(Boolean);
   const sections = en
-    ? { trails: 'trails', places: 'places', peaks: 'peaks' }
-    : { trails: 'trasy', places: 'miesta', peaks: 'vrcholy' };
+    ? { trails: 'trails', places: 'places', peaks: 'peaks', itinerary: 'itinerary' }
+    : { trails: 'trasy', places: 'miesta', peaks: 'vrcholy', itinerary: 'itinerar' };
   if (seg.length === 0) return { locale, kind: 'home' };
   if (seg[0] === sections.trails) return seg.length === 1 ? { locale, kind: 'trails' } : { locale, kind: 'trail', slug: seg[1] };
   if (seg[0] === sections.places && seg.length === 2) return { locale, kind: 'place', slug: seg[1] };
   if (seg[0] === sections.peaks && seg.length === 2) return { locale, kind: 'peak', slug: seg[1] };
+  if (seg[0] === sections.itinerary && seg.length === 1) return { locale, kind: 'itinerary' }; // T4-18
   return { locale, kind: 'other' };
 }
 
@@ -248,7 +249,7 @@ export function auditSite({ outDir, siteUrl, basePath = '', production = false, 
       continue;
     }
     if (production && pg.hasPlaceholder) err('placeholder-in-html', 'stránka obsahuje placeholder adresu example.com/org (dokumentácia Z-B.8)');
-    if (pg.kind === 'other') warn('unknown-page', 'stránka nepatrí do žiadneho známeho typu (úvod, trasy, trasa, miesto, vrchol)');
+    if (pg.kind === 'other') warn('unknown-page', 'stránka nepatrí do žiadneho známeho typu (úvod, trasy, trasa, miesto, vrchol, itinerár)');
 
     // ---- základ dokumentu
     if (pg.lang !== pg.locale) err('html-lang', `<html lang="${pg.lang}"> nezodpovedá jazyku stránky "${pg.locale}"`);
