@@ -3,7 +3,7 @@ import { validateJsonLd } from '../../scripts/seo/jsonld.mjs';
 import { getPaths } from './paths';
 import {
   DESCRIPTION_MAX, FALLBACK_MIN, categoryLabel, categorySk, getPoi, getPois, parsePois, poiDescription, poiImage, poiJsonLd,
-  poiName, poiStory, poiToGeoJSON, schemaTypes,
+  poiName, poiStory, poiToGeoJSON, schemaTypes, storyJsonLd, storyPlainText,
   type Poi,
 } from './pois';
 
@@ -214,5 +214,70 @@ describe('príbehová karta (T4-09)', () => {
       licenceUrl: null,
     });
     expect(poiStory({ ...sample, story: { ...story, image: 'https://example.com/a.jpg' } })?.image).toBeNull();
+  });
+});
+
+describe('príbeh v štruktúrovaných dátach (T4-12)', () => {
+  const story = {
+    text_sk: 'Hrad stojí nad <b>sútokom</b> Dunaja &amp; Moravy.\n\nV roku 1809 ho zničili.',
+    text_en: null,
+    sources: [
+      { title: 'Wikipédia: Devín (hrad)', url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)' },
+      { title: 'Wikipédia: Devínska Kobyla', url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADnska_Kobyla' },
+    ],
+    author: 'prispievatelia Wikipédie',
+    licence: 'CC BY-SA 4.0',
+    licence_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  };
+  const withStory: Poi = { ...sample, story };
+
+  it('miesto bez karty nemá subjectOf', () => {
+    expect(storyJsonLd(sample)).toBeNull();
+    expect(poiJsonLd(sample, 'https://x.sk')).not.toHaveProperty('subjectOf');
+  });
+
+  it('karta je CreativeWork s textom bez HTML, licenciou, všetkými zdrojmi a autorom', () => {
+    expect(poiJsonLd(withStory, 'https://x.sk').subjectOf).toEqual({
+      '@type': 'CreativeWork',
+      name: 'Príbeh miesta: Devín',
+      text: 'Hrad stojí nad sútokom Dunaja & Moravy.\n\nV roku 1809 ho zničili.',
+      inLanguage: 'sk',
+      license: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      isBasedOn: ['https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)', 'https://sk.wikipedia.org/wiki/Dev%C3%ADnska_Kobyla'],
+      creditText: 'prispievatelia Wikipédie',
+    });
+  });
+
+  it('EN stránka bez prekladu: inLanguage "sk" (skutočný jazyk textu), s prekladom "en"', () => {
+    expect(storyJsonLd(withStory, 'en')).toMatchObject({ name: 'Story of the place: Devín castle', inLanguage: 'sk' });
+    const translated = storyJsonLd({ ...sample, story: { ...story, text_en: 'The castle above the confluence.' } }, 'en');
+    expect(translated).toMatchObject({ inLanguage: 'en', text: 'The castle above the confluence.' });
+  });
+
+  it('vlastný obrázok karty ako ImageObject s licenciou a autorom', () => {
+    const img = storyJsonLd({
+      ...sample,
+      story: { ...story, image: 'https://commons.wikimedia.org/wiki/Special:FilePath/Devin.jpg', image_author: 'Ján Novák', image_licence: 'CC BY 4.0', image_licence_url: 'https://creativecommons.org/licenses/by/4.0/' },
+    })?.image;
+    expect(img).toEqual({
+      '@type': 'ImageObject',
+      contentUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Devin.jpg?width=500',
+      license: 'https://creativecommons.org/licenses/by/4.0/',
+      creditText: 'Ján Novák',
+    });
+  });
+
+  it('JSON-LD s príbehom (aj s obrázkom, SK aj EN) je platný voči schema.org', () => {
+    const full: Poi = { ...sample, wikidata_id: 'Q1', story: { ...story, image: 'https://commons.wikimedia.org/wiki/Special:FilePath/Devin.jpg', image_author: 'Ján Novák', image_licence_url: 'https://creativecommons.org/licenses/by/4.0/' } };
+    for (const locale of ['sk', 'en'] as const) {
+      const findings = validateJsonLd(poiJsonLd(full, 'https://x.sk', [], locale));
+      expect(findings, locale).toEqual([]);
+    }
+  });
+
+  it('storyPlainText odstráni značky a entity, zachová odseky', () => {
+    expect(storyPlainText(['Text s <a href="https://x.sk">odkazom</a> a&nbsp;medzerou.', '  ', 'Druhý  odsek &lt;3 &quot;úvodzovky&quot; &#39;x&#39;'])).toBe(
+      'Text s odkazom a medzerou.\n\nDruhý odsek <3 "úvodzovky" \'x\'',
+    );
   });
 });

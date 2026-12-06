@@ -85,7 +85,7 @@ Google Rich Results Test nemá verejné API, preto ho CI nevie zavolať. CI pret
 | úvod | `WebSite` | url = adresa webu, len jedna `WebSite` |
 | zoznam trás | `BreadcrumbList`, `ItemList` | počet trás v JSON-LD = počet trás na stránke, pozície 1…n, URL existujú a sú v jazyku stránky |
 | trasa | `BreadcrumbList`, `TouristTrip` + `itinerary` (`ItemList` zastávok) | url = canonical, name = H1, zastávky existujú, geo každej zastávky v SR (+ rezerva) |
-| miesto | `BreadcrumbList`, `TouristAttraction` (+ konkrétny typ) | url = canonical, name = H1, geo v SR, `sameAs` = Wikidata URL |
+| miesto | `BreadcrumbList`, `TouristAttraction` (+ konkrétny typ); s príbehovou kartou aj `subjectOf` (`CreativeWork`) | url = canonical, name = H1, geo v SR, `sameAs` = Wikidata URL; príbeh pozri nižšie |
 | vrchol | `BreadcrumbList`, `Mountain` | url = canonical, name = H1, geo v SR, výška 0–2 655 m |
 
 Každá URL na doméne webu v JSON-LD musí začínať adresou webu vrátane podcesty a lomky
@@ -93,6 +93,24 @@ Každá URL na doméne webu v JSON-LD musí začínať adresou webu vrátane pod
 
 Navigačná cesta: začína úvodom jazyka, končí canonical adresou, názov poslednej položky = H1,
 všetky položky sú stránky webu v tom istom jazyku. Žiadna URL webu v JSON-LD nesmie viesť na neexistujúcu stránku.
+
+**Príbehová karta miesta (T4-12, S4-4).** Karta je v JSON-LD miesta ako `subjectOf` typu `CreativeWork`
+(`text` bez HTML, `inLanguage` = skutočný jazyk textu, `license`, `isBasedOn` = všetky zdroje, `creditText` = autor,
+voliteľne `image` ako `ImageObject` s licenciou). Štruktúrované dáta nesmú tvrdiť nič, čo na stránke nie je, a licencia
+CC BY-SA vyžaduje viditeľne uviesť licenciu a každý zdroj. Preto audit porovnáva JSON-LD s viditeľnou kartou:
+
+| Pravidlo (`id`) | Úroveň | Čo overuje |
+|---|---|---|
+| `story-jsonld-missing`, `story-jsonld-orphan` | error | stránka s kartou má práve jeden príbeh v JSON-LD; príbeh v JSON-LD bez karty na stránke je chyba |
+| `story-jsonld-text` | error | text v JSON-LD = text karty (bez HTML, zhoda po normalizácii medzier) |
+| `story-jsonld-lang` | error | `inLanguage` = jazyk textu na stránke (`lang` na obale textu, inak jazyk stránky) |
+| `story-jsonld-licence`, `story-jsonld-sources` | error | `license` = odkaz `rel="license"` na karte, `isBasedOn` = presne zdroje uvedené na karte |
+| `story-licence`, `story-sources` | error | karta má práve jeden https odkaz na licenciu a aspoň jeden https zdroj |
+| `story-heading`, `story-empty` | error | karta má text a nadpis `<h2>`, ktorý pomenúva sekciu (`aria-labelledby`) |
+| `story-duplicate` | error | rovnaký text príbehu na dvoch stránkach v jednom jazyku (chyba pri kopírovaní textov) |
+| `story-untranslated` | warn | anglická stránka zobrazuje slovenský text – chýba preklad (T4-11) |
+
+Kartu v otvorenej záložke (prístupnosť, zhoda v prehliadači) overuje aj `app/tests/story-seo.spec.js`.
 
 Typy a vlastnosti v stave *pending* kontrola povolí, ale hlási varovanie. Výnimka: `TouristTrip` a
 `itinerary` – model trasy, ktorý tím vedome používa (rozhodnutie v [audite](../audits/2026-11-19-seo-audit.md),
