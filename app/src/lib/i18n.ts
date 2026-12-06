@@ -127,6 +127,9 @@ const sk = {
   openingHours: 'Otváracie hodiny',
   source: 'Zdroj',
   photo: 'Foto',
+  storyHeading: 'Príbeh miesta',
+  tabInfo: 'Informácie',
+  placeTabsAria: 'Obsah stránky miesta',
   showPhoto: 'Zobraziť obrázok',
   hidePhoto: 'Skryť obrázok',
   approx: '(približné)',
@@ -158,6 +161,10 @@ const sk = {
   mapLoading: 'Načítavam mapu…',
   mapError: 'Mapu sa nepodarilo načítať – skúsiť znova',
   mapLegend: 'Legenda',
+  share: 'Zdieľať',
+  shareCopied: 'Odkaz je skopírovaný.',
+  shareFailed: 'Odkaz sa nepodarilo skopírovať, skopírujte ho ručne.',
+  shareUrlLabel: 'Odkaz na túto stránku',
 };
 
 export type Dict = typeof sk;
@@ -212,6 +219,9 @@ const en: Dict = {
   openingHours: 'Opening hours',
   source: 'Source',
   photo: 'Photo',
+  storyHeading: 'Story of the place',
+  tabInfo: 'Information',
+  placeTabsAria: 'Place page content',
   showPhoto: 'Show image',
   hidePhoto: 'Hide image',
   approx: '(approximate)',
@@ -242,6 +252,10 @@ const en: Dict = {
   mapLoading: 'Loading the map…',
   mapError: 'The map could not be loaded – try again',
   mapLegend: 'Legend',
+  share: 'Share',
+  shareCopied: 'Link copied.',
+  shareFailed: 'The link could not be copied, please copy it manually.',
+  shareUrlLabel: 'Link to this page',
 };
 
 export const T: Record<Locale, Dict> = { sk, en };
@@ -252,6 +266,12 @@ export function pick(locale: Locale, skText: string, enText: string | null | und
 }
 
 /** Texty tlačidla mapy pre MapLoader (posielajú sa ako props). */
+/** Texty tlačidla Zdieľať (T4-19) – klientsky komponent dostane len tieto, nie celý slovník. */
+export function shareTexts(locale: Locale) {
+  const t = T[locale];
+  return { button: t.share, copied: t.shareCopied, failed: t.shareFailed, urlLabel: t.shareUrlLabel };
+}
+
 export function mapTexts(locale: Locale) {
   const t = T[locale];
   return { load: t.mapLoad, loading: t.mapLoading, error: t.mapError, legend: t.mapLegend };

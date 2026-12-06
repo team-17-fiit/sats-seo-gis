@@ -61,6 +61,17 @@ def test_path_segment_follows_osm_network_between_stops(cur):
     assert points > 2  # nie priamka
 
 
+def test_osm_segments_connect_stops_to_network_within_300_m(cur):
+    # T4-03: priame napojenie zastávky na sieť (prvý a posledný kúsok úseku) najviac 300 m – žiadne dlhé rovné úseky
+    cur.execute(
+        """SELECT count(*) FROM canonical.path_segment
+           WHERE surface = 'osm'
+             AND greatest(ST_Distance(ST_PointN(geom, 1)::geography, ST_PointN(geom, 2)::geography),
+                          ST_Distance(ST_PointN(geom, -2)::geography, ST_PointN(geom, -1)::geography)) > 300"""
+    )
+    assert cur.fetchone()[0] == 0
+
+
 def test_segments_without_osm_network_stay_straight(cur):
     cur.execute(
         """SELECT count(*) FROM canonical.path_segment

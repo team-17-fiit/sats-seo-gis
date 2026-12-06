@@ -6,8 +6,9 @@ import LangSwitch from '@/components/LangSwitch';
 import { POI_GROUPS, poiGroupOf } from '@/lib/map/style';
 import MapLoader from '@/components/MapLoader';
 import NearbyPois from '@/components/NearbyPois';
+import ShareButton from '@/components/ShareButton';
 import Stripes from '@/components/Stripes';
-import { alternatesFor, mapTexts, pagePath, pick, T, type Locale } from '@/lib/i18n';
+import { alternatesFor, mapTexts, pagePath, pick, shareTexts, T, type Locale } from '@/lib/i18n';
 import { socialMetadata } from '@/lib/og';
 import { breadcrumbJsonLd, trailCrumbs } from '@/lib/breadcrumbs';
 import {
@@ -76,6 +77,7 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
         <LangSwitch locale={locale} kind="trail" slug={p.slug} />
         <h1>{name}</h1>
         {summary && <p>{summary}</p>}
+        <ShareButton url={SITE_URL + pagePath(locale, 'trail', p.slug)} title={name} texts={shareTexts(locale)} />
       </header>
       <main id="main" tabIndex={-1}>
         <dl className="facts">

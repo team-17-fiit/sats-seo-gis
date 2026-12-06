@@ -31,8 +31,10 @@ export class MapLibreAdapter implements MapAdapter {
   // Vlastný príznak namiesto map.loaded(): to vráti false hneď po addSource (načítavajú sa dáta),
   // takže druhá vrstva by skončila v `pending` navždy – 'load' sa už znova nespustí.
   private styleReady = false;
-  private pointLayers: string[] = [];
+  // vrstvy s bodmi, zhlukmi a trasami – klik na ne nie je „klik na voľnú mapu“ (onMapClick)
+  private interactiveLayers: string[] = [];
   private clickHandlers = new Set<(id: string) => void>();
+  private mapClickHandlers = new Set<(lngLat: LngLat) => void>();
 
   mount(el: HTMLElement, opts: MapOptions): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -51,6 +53,13 @@ export class MapLibreAdapter implements MapAdapter {
           this.pending.forEach((spec) => this.applyLayer(spec));
           this.pending = [];
           resolve();
+        });
+        map.on('click', (e) => {
+          if (this.mapClickHandlers.size === 0) return;
+          const layers = this.interactiveLayers.filter((id) => map.getLayer(id));
+          if (layers.length && map.queryRenderedFeatures(e.point, { layers }).length) return;
+          const lngLat: LngLat = [e.lngLat.lng, e.lngLat.lat];
+          this.mapClickHandlers.forEach((cb) => cb(lngLat));
         });
         map.on('error', (e) => {
           if (!map.loaded()) reject(e.error);
@@ -75,11 +84,18 @@ export class MapLibreAdapter implements MapAdapter {
     return () => this.clickHandlers.delete(cb);
   }
 
+  onMapClick(cb: (lngLat: LngLat) => void): Unsubscribe {
+    this.mapClickHandlers.add(cb);
+    return () => this.mapClickHandlers.delete(cb);
+  }
+
   destroy(): void {
     this.map?.remove();
     this.map = null;
     this.styleReady = false;
+    this.interactiveLayers = [];
     this.clickHandlers.clear();
+    this.mapClickHandlers.clear();
   }
 
   private applyLayer(spec: LayerSpec): void {
@@ -101,6 +117,7 @@ export class MapLibreAdapter implements MapAdapter {
       const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
       map.addLayer({ id: `${spec.id}-casing`, type: 'line', source: spec.id, layout, paint: { 'line-color': '#fff', 'line-width': 7 } });
       map.addLayer({ id: spec.id, type: 'line', source: spec.id, layout, paint: { 'line-color': spec.color, 'line-width': 4 } });
+      this.interactiveLayers.push(spec.id);
       return;
     }
 
@@ -120,7 +137,7 @@ export class MapLibreAdapter implements MapAdapter {
         'circle-stroke-color': ['case', IS_UNESCO, UNESCO_COLOR, '#fff'],
       },
     });
-    this.pointLayers.push(spec.id);
+    this.interactiveLayers.push(spec.id);
 
     map.on('click', spec.id, (e) => {
       const props = e.features?.[0]?.properties as { id?: string; name?: string; label?: string } | undefined;
@@ -171,7 +188,9 @@ export class MapLibreAdapter implements MapAdapter {
       },
     });
 
-    for (const id of drawPaths ? [pathsId, poisId] : [poisId]) {
+    const tileLayers = drawPaths ? [pathsId, poisId] : [poisId];
+    this.interactiveLayers.push(...tileLayers);
+    for (const id of tileLayers) {
       map.on('click', id, (e) => {
         const props = e.features?.[0]?.properties as { slug?: string; name_sk?: string; name_en?: string } | undefined;
         if (!props) return;
@@ -219,6 +238,7 @@ export class MapLibreAdapter implements MapAdapter {
       paint: { 'text-color': '#fff' },
     });
 
+    this.interactiveLayers.push(clustersId);
     map.on('click', clustersId, async (e) => {
       const feature = e.features?.[0];
       const clusterId = feature?.properties?.cluster_id as number | undefined;
