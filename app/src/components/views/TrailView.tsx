@@ -92,8 +92,8 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
             center={view.center}
             zoom={view.zoom}
             layers={[
-              // okolie z dlaždíc (T4-03): ostatné trasy a pamiatky v okolí, pod čiarou a zastávkami tejto trasy
-              ...surroundingsLayers(TILES_URL),
+              // okolie z dlaždíc (T4-03): pamiatky v okolí pod čiarou a zastávkami; cudzie trasy nie (nie sú v legende)
+              ...surroundingsLayers(TILES_URL, []),
               // geometria sa stiahne až po kliknutí na mapu (nie je v HTML) – app/geo/trasy/[file]/route.ts
               { id: 'path-line', kind: 'line', color: p.colour, dataUrl: withBasePath(`/geo/trasy/${p.slug}.json`) },
               { id: 'path-stops', kind: 'points', color: p.colour, data: stopsToGeoJSON(localizeStops(p, locale)), cluster: true },

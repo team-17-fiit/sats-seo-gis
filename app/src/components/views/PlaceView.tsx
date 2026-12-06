@@ -140,7 +140,7 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
             zoom={13}
             layers={[
               // okolie z dlaždíc (T4-03): trasy cez miesto a ďalšie miesta v okolí, pod bodom stránky
-              ...surroundingsLayers(TILES_URL),
+              ...surroundingsLayers(TILES_URL, p.paths),
               { id: 'poi', kind: 'points', color: poiGroupOf(p.category).color, data: poiToGeoJSON(p, locale) },
             ]}
             // legenda (T3-10): farba bodu = skupina kategórie, rovnaká ako na úvodnej mape a pri trasách;
