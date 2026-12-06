@@ -162,8 +162,10 @@ describe('príbehová karta (T4-09)', () => {
   const story = {
     text_sk: 'Prvý odsek.\n\nDruhý odsek.\r\n\r\n',
     text_en: null,
-    source_title: 'Wikipédia: Devín (hrad)',
-    source_url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)',
+    sources: [
+      { title: 'Wikipédia: Devín (hrad)', url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)' },
+      { title: 'Wikipédia: Devínska Kobyla', url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADnska_Kobyla' },
+    ],
     author: 'prispievatelia Wikipédie',
     licence: 'CC BY-SA 4.0',
     licence_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
@@ -180,8 +182,10 @@ describe('príbehová karta (T4-09)', () => {
     expect(card?.paragraphs).toEqual(['Prvý odsek.', 'Druhý odsek.']);
     expect(card?.lang).toBe('sk');
     expect(card?.source).toEqual({
-      title: 'Wikipédia: Devín (hrad)',
-      url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)',
+      links: [
+        { title: 'Wikipédia: Devín (hrad)', url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)' },
+        { title: 'Wikipédia: Devínska Kobyla', url: 'https://sk.wikipedia.org/wiki/Dev%C3%ADnska_Kobyla' },
+      ],
       author: 'prispievatelia Wikipédie',
       licence: 'CC BY-SA 4.0',
       licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',

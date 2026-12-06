@@ -2,6 +2,9 @@
 # Lokálne prostredie: PostGIS + API
 #   docker compose up -d db          # len databáza (localhost:5432)
 #   docker compose up -d             # databáza + API (localhost:8000)
+# Záťažový test API (T4-13, docs/k6-testing.md) – k6 ani osm2pgsql netreba inštalovať:
+#   docker compose run --rm etl                                   # DB naplní ETL nad fixtures (raz)
+#   docker compose run --rm k6 run -e PROFILE=load backend/load/api.js
 # Migrácie sa pri prvom štarte DB aplikujú automaticky (initdb.d);
 # neskôr ich aplikuje `make migrate` (idempotentné).
 # =============================================================================
@@ -25,7 +28,9 @@ services:
       retries: 20
 
   api:
-    build: ./backend
+    build:
+      context: .                     # koreň repa: image potrebuje aj data/seed (backend/Dockerfile)
+      dockerfile: backend/Dockerfile
     container_name: satsgis-api
     depends_on:
       db:
@@ -36,6 +41,34 @@ services:
       CORS_ORIGINS: http://localhost:3000,http://localhost:4173
     ports:
       - "8000:8000"
+
+  # ETL nad malými vzorkami (make data-fixtures) v Linuxe – osm2pgsql na Windows netreba (T4-13)
+  etl:
+    image: python:3.12
+    profiles: [ tools ]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-satsgis}:${POSTGRES_PASSWORD:-satsgis}@db:5432/${POSTGRES_DB:-satsgis}
+    volumes:
+      - ./:/w
+    working_dir: /w
+    command: >-
+      bash -c "apt-get update -qq && apt-get install -y -qq osm2pgsql make > /dev/null
+      && pip install -q -r backend/requirements.txt && make data-fixtures PY=python"
+
+  # k6 (T4-13): záťaž na API v tej istej sieti (http://api:8000); výsledky do backend/load/results/
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: [ tools ]
+    depends_on: [ api ]
+    environment:
+      BASE_URL: http://api:8000
+      SUMMARY_DIR: backend/load/results
+    volumes:
+      - ./:/w
+    working_dir: /w
 
 volumes:
   pgdata:

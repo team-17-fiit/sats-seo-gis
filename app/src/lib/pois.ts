@@ -213,8 +213,8 @@ export function poiImage(p: Poi, width = IMAGE_WIDTH): PoiImage | null {
 export type PoiStory = {
   text_sk: string;
   text_en?: string | null;
-  source_title: string;
-  source_url: string;
+  /** Všetky články, z ktorých je text zložený (licencia vyžaduje uviesť a odkázať každý). */
+  sources: { title: string; url: string }[];
   author?: string | null;
   licence: string;
   licence_url: string;
@@ -228,7 +228,7 @@ export type StoryCard = {
   paragraphs: string[];
   /** Jazyk textu – pri chýbajúcom preklade (T4-11) je EN stránka so slovenským textom. */
   lang: Locale;
-  source: { title: string; url: string; author: string | null; licence: string; licenceUrl: string };
+  source: { links: { title: string; url: string }[]; author: string | null; licence: string; licenceUrl: string };
   image: PoiImage | null;
 };
 
@@ -242,8 +242,7 @@ export function poiStory(p: Poi, locale: Locale = 'sk', width = IMAGE_WIDTH): St
     paragraphs: text.split(/\r?\n\s*\r?\n/).map((x) => x.trim()).filter(Boolean),
     lang,
     source: {
-      title: s.source_title,
-      url: s.source_url,
+      links: s.sources.map(({ title, url }) => ({ title, url })),
       author: s.author ?? null,
       licence: s.licence,
       licenceUrl: s.licence_url,

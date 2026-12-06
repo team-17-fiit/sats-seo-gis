@@ -27,6 +27,7 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | `rurallure_ds6` | rurAllure DS6 – GPX/GeoJSON trasy | CC-BY-4.0 ✓ | geometria pútnických trás | `staging.rurallure_ds6` | pri zmene | ✅ import (fixture), licencia overená |
 | `wikidata` | Wikidata SPARQL | CC0-1.0 | opis SK/EN, obrázok, web, UNESCO pre POI s Wikidata ID | `staging.wikidata_item` → `poi` | týždenne | ✅ `load_wikidata` (S2-3) |
 | `wikimedia_commons` | Wikimedia Commons API (metadáta súborov) | CC-BY-SA-4.0; licencia každého obrázka (CC BY-SA, CC BY, CC0, PD …) uložená pri ňom | autor a licencia obrázkov POI na atribúciu | `poi_image` | s Wikidata | ✅ `load_commons` (T3-12) |
+| `wikipedia_sk` | Slovenská Wikipédia (sk.wikipedia.org) – texty článkov | CC-BY-SA-4.0 (share-alike: prebraté texty zostávajú pod CC BY-SA 4.0) | príbehové karty miest – skrátené a upravené úvody článkov; pri každej karte autor, odkaz na článok a licencia | `data/seed/stories.json` → `pois.json` (`story`) | ručne pri zmene textu | ✅ T4-10 (11 zastávok Hlavnej osi) |
 | `natura2000` | EEA Natura 2000 | CC-BY-4.0 | chránené územia | – | ročne | ⏳ backlog |
 | `sopsr` | ŠOP SR – chránené územia VCHÚ a MCHÚ (WFS `chranene_objekty`) | CC-BY-4.0 | názov chráneného územia pri POI | `protected_area` | ročne | ✅ `load_sopsr` (T2-08) |
 | `pusr` | Pamiatkový úrad SR – PAMIS WFS (pamiatkové rezervácie, zóny, UNESCO lokality) | CC-BY-4.0 | názov pamiatkového územia pri POI | `heritage_area` | ročne | ✅ `load_pusr` (T2-08) |

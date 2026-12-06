@@ -63,6 +63,9 @@ export function ogCard(locale: Locale, kind: PageKind, slug?: string): OgCard {
     const p = getPeak(slug);
     if (p) return { eyebrow: t.ogPeak, title: p.name, detail: t.ogElevation(p.elevation), accent: STRIPE_RED };
   }
+  if (kind === 'itinerary') {
+    return { eyebrow: t.ogItinerary, title: t.itineraryH1, detail: t.ogHome(getPaths().length, getPois().length, getPeaks().length), accent: FOREST };
+  }
   if (kind === 'trails') {
     const paths = getPaths();
     return {

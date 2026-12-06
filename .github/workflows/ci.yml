@@ -12,6 +12,8 @@
 #             5) lighthouse         Lighthouse CI desktop + mobil s budgetmi (T3-14), paralelne s 4
 #                                   (4 a 5 bezia az ked prejdu 1 a 2 - setri minuty)
 #             6) tiles              PMTiles zo snapshotu DB (T4-05): SHA256, licencie, velkost
+#             7) api-load           k6 smoke nad API (T4-13): p95 < 300 ms, 0 % chyb + kontrola kontroly
+#                                   (zataz nad PostGIS bezi v noci / rucne v load-test.yml)
 # Ak nieco zlyha, PR sa nema mergovat (nastav v GitHub: Settings > Branches).
 # Tazke testy (Firefox, WebKit, mobilny Playwright profil) su zamerne mimo:
 # bezia rucne v heavy-gis.yml, aby rychle iteracie neboli pomale.
@@ -264,3 +266,50 @@ jobs:
         run: |
           echo "::error::Lighthouse budgety neprešli (desktop: ${{ steps.desktop.outcome }}, mobil: ${{ steps.mobile.outcome }}). Detaily v logu a v artefakte lighthouse-reports."
           exit 1
+
+  # Záťaž API (T4-13, S4-5): k6 smoke 10 req/s × 30 s proti API v režime file (bez DB, rýchle).
+  # Brány v backend/load/api.js: p95 < 300 ms celkovo aj pre každý endpoint, chybovosť < 1 %, checks > 99 %.
+  # Kontrola kontroly: s nesplniteľnou bránou (P95_MS=1) musí k6 skončiť kódom 99, inak brána nič nestráži.
+  api-load:
+    needs: [ backend-lint-unit ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      K6_IMAGE: grafana/k6:2.4.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Spustiť API (REPOSITORY=file, bez --reload ako v produkcii)
+        working-directory: backend
+        run: |
+          REPOSITORY=file nohup python -m uvicorn app.main:app --port 8000 > ../uvicorn.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/api/v1/health && exit 0; sleep 1; done
+          cat ../uvicorn.log; exit 1
+      - name: k6 smoke (p95 < 300 ms)
+        run: |
+          mkdir -p backend/load/results && chmod 777 backend/load/results   # k6 v kontajneri nie je root
+          docker run --rm --network host -v "$PWD:/w" -w /w -e BASE_URL=http://localhost:8000             -e PROFILE=smoke -e SUMMARY_DIR=backend/load/results "$K6_IMAGE" run backend/load/api.js
+      - name: Kontrola kontroly – nesplniteľná brána musí beh zhodiť
+        run: |
+          set +e
+          docker run --rm --network host -v "$PWD:/w" -w /w -e BASE_URL=http://localhost:8000             -e PROFILE=smoke -e DURATION=5s -e P95_MS=1 "$K6_IMAGE" run -q backend/load/api.js > /dev/null
+          code=$?
+          if [ "$code" -ne 99 ]; then echo "::error::k6 s P95_MS=1 skončil kódom $code (čakali sme 99 – prekročené prahy)"; exit 1; fi
+          echo "brána p95 vie zlyhať (kód 99) ✓"
+      - name: Súhrn do Summary
+        if: always()
+        run: |
+          { echo '### k6 smoke – API (T4-13)'; echo '```'; cat backend/load/results/k6-smoke.txt 2>/dev/null || echo 'súhrn chýba'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-smoke
+          path: |
+            backend/load/results/
+            uvicorn.log
+          retention-days: 14

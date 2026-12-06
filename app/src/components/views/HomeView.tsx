@@ -47,6 +47,7 @@ export default function HomeView({ locale }: { locale: Locale }) {
         <p>{t.homeLead}</p>
         <nav className="nav" aria-label={t.mainNav}>
           <Link prefetch={false} href={pagePath(locale, 'trails')}>{t.trailsHeading}</Link>
+          <Link prefetch={false} href={pagePath(locale, 'itinerary')}>{t.itineraryNav}</Link>
         </nav>
       </header>
       <main id="main" tabIndex={-1}>

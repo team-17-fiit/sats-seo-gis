@@ -27,7 +27,13 @@ export default function StoryCard({ poi, name, locale }: { poi: Poi; name: strin
         />
       )}
       <p className="note story-source">
-        {t.source}: <a href={source.url} rel="noopener noreferrer">{source.title}</a>
+        {source.links.length > 1 ? t.sources : t.source}:{' '}
+        {source.links.map((link, i) => (
+          <span key={link.url}>
+            {i > 0 && ', '}
+            <a href={link.url} rel="noopener noreferrer">{link.title}</a>
+          </span>
+        ))}
         {source.author && <> · {source.author}</>}
         {' · '}<a href={source.licenceUrl} rel="license noopener noreferrer">{source.licence}</a>
       </p>
