@@ -130,8 +130,7 @@ def test_poi_export_has_enriched_fields_even_from_seed():
 STORY = {
     "slug": "devin",
     "text_sk": "Hrad nad sútokom Moravy a Dunaja.\n\nDruhý odsek.",
-    "source_title": "Wikipédia: Devín (hrad)",
-    "source_url": "https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)",
+    "sources": [{"title": "Wikipédia: Devín (hrad)", "url": "https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)"}],
     "licence": "CC BY-SA 4.0",
     "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
 }
@@ -150,7 +149,8 @@ def test_story_validation_reports_problems():
         [
             {**STORY, "licence": ""},
             {**STORY, "slug": "neexistuje"},
-            {**STORY, "source_url": "ftp://x"},
+            {**STORY, "sources": [{"title": "X", "url": "ftp://x"}, {"title": ""}]},
+            {**STORY, "sources": []},
             {**STORY, "text_sk": "x" * 1201, "extra": 1},
             STORY,
         ],
@@ -160,7 +160,9 @@ def test_story_validation_reports_problems():
     for expected in (
         "chýba licence",
         "nie je v pois.json",
-        "source_url nie je https",
+        "sources[0]: url nie je https",
+        "sources[1]: chýba url",
+        "chýba sources",
         "1200 znakov",
         "neznáme polia ['extra']",
         "duplicitná karta",

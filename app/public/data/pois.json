@@ -56,9 +56,21 @@
   "image_licence": null,
   "image_licence_url": null,
   "story": {
-   "text_sk": "Historické jadro Bardejova je od roku 2000 zapísané do Zoznamu svetového dedičstva UNESCO. Jeho srdcom je Radničné námestie – bývalé stredoveké trhové námestie, ktoré z troch strán lemuje 46 meštianskych domov a v jeho strede stojí renesančná radnica.\n\nSevernú stranu námestia zaberá gotická Bazilika svätého Egídia dokončená v roku 1427. V interiéri zaujme súbor 11 neskorogotických oltárov z 15. storočia, ktorých niektoré plastiky patria k vrcholným európskym rezbárskym prácam.",
-   "source_title": "Wikipédia: Radničné námestie (Bardejov), Bazilika svätého Egídia (Bardejov)",
-   "source_url": "https://sk.wikipedia.org/wiki/Radni%C4%8Dn%C3%A9_n%C3%A1mestie_(Bardejov)",
+   "text_sk": "Zachovalé stredoveké centrum Bardejova je od roku 2000 zapísané do Zoznamu svetového dedičstva UNESCO. Jeho srdcom je Radničné námestie – ucelený urbanistický súbor stavieb typických pre stredoveké mesto, ktorého ústredným bodom je goticko-renesančná radnica.\n\nSevernú stranu námestia zaberá Bazilika svätého Egídia, ktorá sa v roku 1427 spomína ako trojloďová bazilika. Jej interiéru dominuje unikátny súbor jedenástich gotických krídlových oltárov z rokov 1440 – 1520, zachovaných na jednom mieste a takmer v pôvodnom rozmiestnení.",
+   "sources": [
+    {
+     "title": "Wikipédia: Bardejov",
+     "url": "https://sk.wikipedia.org/wiki/Bardejov"
+    },
+    {
+     "title": "Wikipédia: Radničné námestie (Bardejov)",
+     "url": "https://sk.wikipedia.org/wiki/Radni%C4%8Dn%C3%A9_n%C3%A1mestie_(Bardejov)"
+    },
+    {
+     "title": "Wikipédia: Bazilika svätého Egídia (Bardejov)",
+     "url": "https://sk.wikipedia.org/wiki/Bazilika_sv%C3%A4t%C3%A9ho_Eg%C3%ADdia_(Bardejov)"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -127,9 +139,13 @@
   "image_licence": "CC BY-SA 4.0",
   "image_licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
   "story": {
-   "text_sk": "Bojnický zámok je romantický zámok s čiastočne zachovaným gotickým a renesančným základom pôvodného hradu. Stojí na travertínovej skale na západnom okraji Bojníc a vidno ho z väčšej časti Hornej Nitry.\n\nV roku 1644 ho kráľ daroval Pálfiovcom, ktorí ho prestavali v barokovom štýle. Dnešnú podobu mu dal posledný majiteľ Ján František Pálfi, ktorý ho v rokoch 1889 – 1910 prestaval v neogotickom štýle pod vplyvom francúzskych gotických zámkov. Od roku 1970 je národnou kultúrnou pamiatkou; najznámejším podujatím je Festival duchov a strašidiel.",
-   "source_title": "Wikipédia: Bojnický zámok",
-   "source_url": "https://sk.wikipedia.org/wiki/Bojnick%C3%BD_z%C3%A1mok",
+   "text_sk": "Bojnický zámok je romantický zámok s čiastočne zachovaným gotickým a renesančným základom pôvodného hradu. Stojí na travertínovej skale na západnom okraji Bojníc a je viditeľný z väčšej časti Hornej Nitry.\n\nV roku 1644 ho kráľ daroval Pálfiovcom, ktorí ho v druhej polovici 17. storočia prestavali v barokovom štýle. Poslednú rozsiahlu prestavbu v neogotickom štýle uskutočnil v rokoch 1889 – 1910 posledný feudálny majiteľ Ján František Pálfi; vzorom boli najmä stredoveké stavby Talianska a Francúzska. Od roku 1970 je národnou kultúrnou pamiatkou a sídli v ňom múzeum, súčasť Slovenského národného múzea.",
+   "sources": [
+    {
+     "title": "Wikipédia: Bojnický zámok",
+     "url": "https://sk.wikipedia.org/wiki/Bojnick%C3%BD_z%C3%A1mok"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -228,8 +244,12 @@
   "image_licence_url": "http://creativecommons.org/licenses/by-sa/3.0/",
   "story": {
    "text_sk": "Devínsky hrad stojí na masívnom brale nad sútokom Dunaja a Moravy. Z juhu ho chránili Dunaj a močiare, zo západu Morava a zo severu masív Devínskej Kobyly, takže prirodzene strážil Devínsku bránu – vstup do Karpatskej kotliny.\n\nNa mieste keltského hradiska vznikol rímsky tábor, súčasť opevnenia Limes Romanus. Hrad bol svedkom slávy aj pádu Veľkej Moravy a neskôr patril k pohraničným pevnostiam Uhorska. V roku 1809 ho zničili napoleonské vojská. Spolu s Bratislavským hradom patrí k najvýznamnejším symbolom slovenských dejín.",
-   "source_title": "Wikipédia: Devín (hrad)",
-   "source_url": "https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)",
+   "sources": [
+    {
+     "title": "Wikipédia: Devín (hrad)",
+     "url": "https://sk.wikipedia.org/wiki/Dev%C3%ADn_(hrad)"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -414,9 +434,21 @@
   "image_licence": "CC BY-SA 4.0",
   "image_licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
   "story": {
-   "text_sk": "Spišský hrad nad Žehrou je s rozlohou vyše 4 hektárov jedným z najväčších hradných komplexov v strednej Európe. Viedla popri ňom dôležitá obchodná cesta a bol sídlom vplyvných uhorských rodov. Dnes ho spravuje Spišské múzeum v Levoči.\n\nOd roku 1993 je súčasťou lokality svetového dedičstva UNESCO Levoča, Spišský hrad a pamiatky okolia; Levoča s Bazilikou svätého Jakuba k nej pribudla v roku 2009. Bazilika je najväčšou sakrálnou stavbou na Spiši a jej veža meria 77 m. Oproti hradu leží cirkevné centrum Spišská Kapitula.",
-   "source_title": "Wikipédia: Spišský hrad, Levoča, Spišský hrad a pamiatky okolia",
-   "source_url": "https://sk.wikipedia.org/wiki/Spi%C5%A1sk%C3%BD_hrad",
+   "text_sk": "Spišský hrad patrí s rozlohou 3,9 ha medzi najväčšie hradné súbory na Slovensku a dokladá vývoj architektúry od 12. do 18. storočia. Vypína sa nad Spišským Podhradím, katastrálne však patrí obci Žehra.\n\nOd roku 1993 je súčasťou lokality svetového dedičstva UNESCO Levoča, Spišský hrad a pamiatky okolia; Levoča je na zozname od roku 2009. Jej Bazilika svätého Jakuba je najväčšou sakrálnou stavbou na Spiši a hlavný oltár s výškou 18,62 m je najvyšším neskorogotickým oltárnym celkom na svete.",
+   "sources": [
+    {
+     "title": "Wikipédia: Spišský hrad",
+     "url": "https://sk.wikipedia.org/wiki/Spi%C5%A1sk%C3%BD_hrad"
+    },
+    {
+     "title": "Wikipédia: Levoča",
+     "url": "https://sk.wikipedia.org/wiki/Levo%C4%8Da"
+    },
+    {
+     "title": "Wikipédia: Bazilika svätého Jakuba (Levoča)",
+     "url": "https://sk.wikipedia.org/wiki/Bazilika_sv%C3%A4t%C3%A9ho_Jakuba_(Levo%C4%8Da)"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -456,9 +488,21 @@
   "image_licence": null,
   "image_licence_url": null,
   "story": {
-   "text_sk": "Do Vrátnej doliny sa vchádza Tiesňavami – úzkym kaňonom riečky Varínka s viacerými vodopádmi a skalným útvarom Mních. Tiesňavy sú od roku 1967 národnou prírodnou rezerváciou a patria do Národného parku Malá Fatra.\n\nNárodný park, vyhlásený v roku 1988, chráni severnú, Krivánsku časť Malej Fatry a asi 70 % jeho územia pokrývajú lesy. Nad dolinou sa dvíha hlavný hrebeň s Veľkým Kriváňom (1 709 m) a Chlebom (1 646 m), tretím najvyšším vrchom pohoria, cez ktorý vedie diaľková turistická trasa E3.",
-   "source_title": "Wikipédia: Tiesňavy (národná prírodná rezervácia), Národný park Malá Fatra",
-   "source_url": "https://sk.wikipedia.org/wiki/Ties%C5%88avy_(n%C3%A1rodn%C3%A1_pr%C3%ADrodn%C3%A1_rezerv%C3%A1cia)",
+   "text_sk": "Vrátna dolina leží asi 3 km od Terchovej v Národnom parku Malá Fatra. Obklopuje ju veniec vrcholov, medzi nimi Veľký Rozsutec, Chleb a Veľký Kriváň, ktorý je s výškou 1 709 m najvyšším vrcholom národného parku.\n\nDo doliny sa vchádza Tiesňavami – úzkym kaňonom riečky Varínka s viacerými vodopádmi a dolomitovými útvarmi, ako sú Mních či Ťava. Tiesňavy sú od roku 1967 národnou prírodnou rezerváciou. Národný park, vyhlásený v roku 1988, chráni Krivánsku časť Malej Fatry a asi 83 % jeho územia pokrývajú lesy s prevahou buka.",
+   "sources": [
+    {
+     "title": "Wikipédia: Vrátna dolina",
+     "url": "https://sk.wikipedia.org/wiki/Vr%C3%A1tna_dolina"
+    },
+    {
+     "title": "Wikipédia: Tiesňavy (národná prírodná rezervácia)",
+     "url": "https://sk.wikipedia.org/wiki/Ties%C5%88avy_(n%C3%A1rodn%C3%A1_pr%C3%ADrodn%C3%A1_rezerv%C3%A1cia)"
+    },
+    {
+     "title": "Wikipédia: Národný park Malá Fatra",
+     "url": "https://sk.wikipedia.org/wiki/N%C3%A1rodn%C3%BD_park_Mal%C3%A1_Fatra"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -673,9 +717,17 @@
   "image_licence": null,
   "image_licence_url": null,
   "story": {
-   "text_sk": "Kúpeľný ostrov leží na rieke Váh vo východnej časti Piešťan. Vďaka prameňom liečivej geotermálnej vody s teplotou 67 – 69 °C tu vznikli svetoznáme kúpele, ktoré využívajú aj liečivé sírne bahno.\n\nModerné kúpeľníctvo sa tu začalo za rodiny Winterovcov, ktorí mali kúpele v prenájme od roku 1889. Z ich čias pochádza aj funkcionalistické kúpalisko Eva (1933/1934). S centrom mesta spája ostrov Kolonádový most so sochou Barlolamača od Roberta Kühmayera z roku 1933.",
-   "source_title": "Wikipédia: Kúpeľný ostrov, Kúpele Piešťany",
-   "source_url": "https://sk.wikipedia.org/wiki/K%C3%BApe%C4%BEn%C3%BD_ostrov",
+   "text_sk": "Kúpeľný ostrov leží na rieke Váh vo východnej časti Piešťan. Vďaka prameňom liečivej geotermálnej vody tu vznikli svetoznáme kúpele. Okrem kúpeľných budov, liečebných domov a hotelov je na ostrove kúpalisko Eva a golfový areál a s centrom mesta ho spája Kolonádový most.\n\nVäčšina termálnych prameňov vyviera medzi ľavým brehom Váhu a mŕtvym obtokovým ramenom a ich teplota je 67 – 69 °C. Súčasťou liečby je aj bahno, ktoré patrí medzi najznámejšie peloidy sveta; vzniká v sedimentoch Váhu za pôsobenia termálnych výverov.",
+   "sources": [
+    {
+     "title": "Wikipédia: Kúpeľný ostrov",
+     "url": "https://sk.wikipedia.org/wiki/K%C3%BApe%C4%BEn%C3%BD_ostrov"
+    },
+    {
+     "title": "Wikipédia: Kúpele Piešťany",
+     "url": "https://sk.wikipedia.org/wiki/K%C3%BApele_Pie%C5%A1%C5%A5any"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -714,9 +766,17 @@
   "image_licence": null,
   "image_licence_url": null,
   "story": {
-   "text_sk": "Národný park Poloniny leží na severovýchode Slovenska na hraniciach s Poľskom a Ukrajinou a je najvýchodnejším slovenským národným parkom. Asi 80 % jeho územia pokrývajú lesy s prevahou buka; pralesy Stužica, Rožok a Havešová sú od roku 2007 súčasťou svetového prírodného dedičstva UNESCO.\n\nOblasť je z pohľadu svetelného znečistenia najtmavšia na Slovensku. V decembri 2010 tu vznikol prvý slovenský park tmavej oblohy, kde možno voľným okom vidieť okolo 2 000 hviezd. Na vrchu Kremenec sa stretávajú hranice troch štátov aj troch národných parkov.",
-   "source_title": "Wikipédia: Park tmavej oblohy Poloniny, Národný park Poloniny",
-   "source_url": "https://sk.wikipedia.org/wiki/Park_tmavej_oblohy_Poloniny",
+   "text_sk": "Národný park Poloniny leží v najvýchodnejšej časti Slovenska na hraniciach s Poľskom a Ukrajinou; vyhlásený bol v roku 1997. Asi 80 % jeho územia pokrývajú lesy s prevahou buka a pralesy Stužica, Havešová a Rožok sú od roku 2007 v zozname svetového dedičstva UNESCO. Na vrchu Kremenec (1 207 m) sa stretávajú hranice Slovenska, Poľska a Ukrajiny.\n\nZ hľadiska svetelného znečistenia je to najtmavšia oblasť na Slovensku. V decembri 2010 tu vznikol Park tmavej oblohy Poloniny, prvý na Slovensku, kde možno bez ďalekohľadu vidieť takmer 2 000 hviezd.",
+   "sources": [
+    {
+     "title": "Wikipédia: Národný park Poloniny",
+     "url": "https://sk.wikipedia.org/wiki/N%C3%A1rodn%C3%BD_park_Poloniny"
+    },
+    {
+     "title": "Wikipédia: Park tmavej oblohy Poloniny",
+     "url": "https://sk.wikipedia.org/wiki/Park_tmavej_oblohy_Poloniny"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -784,9 +844,13 @@
   "image_licence": "CC BY-SA 3.0",
   "image_licence_url": "http://creativecommons.org/licenses/by-sa/3.0/",
   "story": {
-   "text_sk": "Domica je najväčšia jaskyňa Slovenského krasu a patrí medzi jaskyne svetového významu. Nachádza sa v južnom svahu Silickej planiny a s maďarskou jaskyňou Baradla tvorí jeden jaskynný systém dlhý okolo 21 km.\n\nObjavil ju Ján Majko so spolupracovníkmi v roku 1926 a okruh dlhý 1 775 m je verejnosti sprístupnený od roku 1932. Vyniká pestrou kvapľovou výzdobou a nezabudnuteľným zážitkom je plavba po podzemnej riečke Styx. Jaskyne Slovenského krasu patria k prírodnému dedičstvu UNESCO.",
-   "source_title": "Wikipédia: Domica",
-   "source_url": "https://sk.wikipedia.org/wiki/Domica",
+   "text_sk": "Domica je najväčšia jaskyňa Slovenského krasu a patrí medzi jaskyne svetového významu. Leží v južnom svahu Silickej planiny a s jaskyňou Baradla v Maďarsku tvorí jeden jaskynný systém dlhý približne 25 km.\n\nSamotná Domica meria 5 358 m a od roku 1932 je verejnosti sprístupnený okruh dlhý 1 315 m. Objavil ju Ján Majko 3. októbra 1926. Nezabudnuteľným zážitkom je plavba po podzemnej riečke Styx.",
+   "sources": [
+    {
+     "title": "Wikipédia: Domica",
+     "url": "https://sk.wikipedia.org/wiki/Domica"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -824,9 +888,17 @@
   "image_licence": null,
   "image_licence_url": null,
   "story": {
-   "text_sk": "Slovenský raj je horské pásmo v oblasti Spiša a horného Gemera a patrí k najkrajším prírodným oblastiam Slovenska. Typické sú preň rokliny, potoky s vodopádmi a krasové útvary.\n\nNárodný park ponúka okolo 300 km chodníkov, často vybavených rebríkmi, reťazami a mostíkmi. Najznámejšie rokliny sú Veľký Sokol, Suchá Belá, Piecky a Kyseľ, najdlhšou tiesňavou je Prielom Hornádu. Aj krátka Kláštorská roklina má na 1,5 km prevýšenie 224 m a niekoľko vodopádov.",
-   "source_title": "Wikipédia: Národný park Slovenský raj, Slovenský raj",
-   "source_url": "https://sk.wikipedia.org/wiki/N%C3%A1rodn%C3%BD_park_Slovensk%C3%BD_raj",
+   "text_sk": "Slovenský raj je horské pásmo na východnom Slovensku v oblasti Spiša a horného Gemera a považuje sa za jednu z najkrajších prírodných oblastí Slovenska. Rieka Hornád s prítokmi tu vytvorila početné rokliny, kaňony, vodopády a jaskyne.\n\nNárodný park ponúka okolo 300 km turistických chodníkov, často vybavených rebríkmi, reťazami a mostami. Najznámejšie rokliny sú 4,5 km dlhý Veľký Sokol, Suchá Belá, Piecky a Kyseľ s početnými vodopádmi a najdlhším kaňonom je Prielom Hornádu (11,7 km). Z približne 350 jaskýň je verejnosti prístupná len Dobšinská ľadová jaskyňa.",
+   "sources": [
+    {
+     "title": "Wikipédia: Slovenský raj",
+     "url": "https://sk.wikipedia.org/wiki/Slovensk%C3%BD_raj"
+    },
+    {
+     "title": "Wikipédia: Národný park Slovenský raj",
+     "url": "https://sk.wikipedia.org/wiki/N%C3%A1rodn%C3%BD_park_Slovensk%C3%BD_raj"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -952,9 +1024,13 @@
   "image_licence": null,
   "image_licence_url": null,
   "story": {
-   "text_sk": "Štrbské pleso patrí k najznámejším tatranským plesám – jazerám ľadovcového pôvodu. Je to morénové pleso s rozlohou takmer 20 hektárov a je známe aj tým, že z neho voda odteká na obe strany, do Baltského aj Čierneho mora.\n\nPri plese leží rovnomenná osada so štatútom kúpeľov. Pre majstrovstvá sveta v klasickom lyžovaní v roku 1970 tu vznikol lyžiarsky areál vo výške okolo 1 500 m, jeden z najvýznamnejších na Slovensku.",
-   "source_title": "Wikipédia: Vysoké Tatry (pohorie), Tatry, Lyžiarsky areál Štrbské Pleso",
-   "source_url": "https://sk.wikipedia.org/wiki/Vysok%C3%A9_Tatry_(pohorie)",
+   "text_sk": "Štrbské pleso je druhé najväčšie pleso v slovenskej časti Vysokých Tatier a ich najtypickejšie morénové jazero. Leží v nadmorskej výške 1 346 m tam, kde sa spájajú Furkotská a Mlynická dolina. Má rozlohu 19,76 ha a hĺbku až 26 m.\n\nŽije v ňom pstruh jazerný, ktorý sem bol vysadený z jazera Miedwie v Poľsku. Štrbské pleso je pravdepodobne jediné miesto na svete, kde tento druh žije v čistej forme.",
+   "sources": [
+    {
+     "title": "Wikipédia: Štrbské pleso",
+     "url": "https://sk.wikipedia.org/wiki/%C5%A0trbsk%C3%A9_pleso"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
@@ -1138,9 +1214,13 @@
   "image_licence": null,
   "image_licence_url": null,
   "story": {
-   "text_sk": "Vlkolínec je horská osada, dnes súčasť Ružomberka. Predstavuje najzachovanejší a najucelenejší súbor pôvodných drevených zrubových ľudových stavieb karpatskej oblasti – domy z otesaných trámov stoja na kamenných podmurovkách.\n\nPamiatková rezervácia ľudovej architektúry Vlkolínec bola 14. decembra 1993 zapísaná do Zoznamu svetového dedičstva UNESCO spolu s Banskou Štiavnicou a Spišským hradom.",
-   "source_title": "Wikipédia: Slovenská kultúra – Vlkolínec",
-   "source_url": "https://sk.wikipedia.org/wiki/Slovensk%C3%A1_kult%C3%BAra",
+   "text_sk": "Vlkolínec je podhorská osada, dnes miestna časť Ružomberka. Je pamiatkovou rezerváciou ľudovej architektúry – pozoruhodne zachovaným sídelným celkom typických zrubových domov stredoeurópskeho typu.\n\nOsada predstavuje typ dedinského stredovekého sídla s drevenou architektúrou horských a podhorských oblastí, s nenarušenou zástavbou zrubových domov uprostred úzkych pásikov polí a pasienkov. Od roku 1993 je zapísaná do Zoznamu svetového dedičstva UNESCO.",
+   "sources": [
+    {
+     "title": "Wikipédia: Vlkolínec",
+     "url": "https://sk.wikipedia.org/wiki/Vlkol%C3%ADnec"
+    }
+   ],
    "licence": "CC BY-SA 4.0",
    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.sk",
    "text_en": null,
