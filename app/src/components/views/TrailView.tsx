@@ -14,7 +14,8 @@ import {
   difficultyLabel, getPath, localizeStops, stopsToGeoJSON, trailName, trailSummary, viewFor,
   type TrailPath,
 } from '@/lib/paths';
-import { SITE_URL, withBasePath } from '@/lib/site';
+import { SITE_URL, TILES_URL, withBasePath } from '@/lib/site';
+import { surroundingsLayers } from '@/lib/map/surroundings';
 
 function description(p: TrailPath, locale: Locale): string {
   const name = trailName(p, locale);
@@ -91,6 +92,8 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
             center={view.center}
             zoom={view.zoom}
             layers={[
+              // okolie z dlaždíc (T4-03): ostatné trasy a pamiatky v okolí, pod čiarou a zastávkami tejto trasy
+              ...surroundingsLayers(TILES_URL),
               // geometria sa stiahne až po kliknutí na mapu (nie je v HTML) – app/geo/trasy/[file]/route.ts
               { id: 'path-line', kind: 'line', color: p.colour, dataUrl: withBasePath(`/geo/trasy/${p.slug}.json`) },
               { id: 'path-stops', kind: 'points', color: p.colour, data: stopsToGeoJSON(localizeStops(p, locale)), cluster: true },
@@ -98,7 +101,8 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
             // legenda (T3-10): čiara trasy, skupiny zastávok podľa kategórie (len tie, čo na trase sú), UNESCO
             legend={[
               { label: name, color: p.colour },
-              ...POI_GROUPS.filter((g) => p.stops.some((s) => poiGroupOf(s.category).id === g.id)).map((g) => ({
+              // s dlaždicami sú na mape aj miesta v okolí -> všetky skupiny, inak len skupiny zastávok
+              ...POI_GROUPS.filter((g) => TILES_URL || p.stops.some((s) => poiGroupOf(s.category).id === g.id)).map((g) => ({
                 label: t.legendGroups[g.id],
                 color: g.color,
                 kind: 'point' as const,
