@@ -18,6 +18,14 @@ export function project([lon, lat]: LngLat, bounds: [LngLat, LngLat], w = WIDTH,
   return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
 }
 
+/** Opak `project`: súradnice SVG (viewBox) späť na lon/lat – pre klik na mapu (T4-22). */
+export function unproject([x, y]: [number, number], bounds: [LngLat, LngLat], w = WIDTH, h = HEIGHT): LngLat {
+  const [[minLon, minLat], [maxLon, maxLat]] = bounds;
+  const lon = minLon + (x / w) * (maxLon - minLon);
+  const lat = minLat + ((h - y) / h) * (maxLat - minLat);
+  return [Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5];
+}
+
 /** Obálka Slovenska s malým okrajom – default, keď vrstvy nemajú vlastné dáta. */
 export const SK_BOUNDS: [LngLat, LngLat] = [[16.7, 47.6], [22.7, 49.7]];
 
@@ -25,6 +33,7 @@ export class StaticImageAdapter implements MapAdapter {
   readonly kind = 'static' as const;
   private svg: SVGSVGElement | null = null;
   private handlers = new Set<(id: string) => void>();
+  private mapHandlers = new Set<(lngLat: LngLat) => void>();
   private bounds: [LngLat, LngLat] = SK_BOUNDS;
 
   async mount(el: HTMLElement, _opts: MapOptions): Promise<void> {
@@ -34,6 +43,15 @@ export class StaticImageAdapter implements MapAdapter {
     // Názov preberá z kontajnera (#map má aria-label v jazyku stránky), inak by EN stránka čítala po slovensky.
     svg.setAttribute('aria-label', el.getAttribute('aria-label') || 'Mapa');
     svg.setAttribute('class', 'static-map');
+    // klik na pozadie (nie na bod, zhluk ani trasu) -> súradnice cez inverznú maticu SVG, zohľadní aj okraje viewBoxu
+    svg.addEventListener('click', (e) => {
+      if (e.target !== svg || this.mapHandlers.size === 0) return;
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      const lngLat = unproject([p.x, p.y], this.bounds);
+      this.mapHandlers.forEach((cb) => cb(lngLat));
+    });
     el.appendChild(svg);
     this.svg = svg;
   }
@@ -109,10 +127,16 @@ export class StaticImageAdapter implements MapAdapter {
     return () => this.handlers.delete(cb);
   }
 
+  onMapClick(cb: (lngLat: LngLat) => void): Unsubscribe {
+    this.mapHandlers.add(cb);
+    return () => this.mapHandlers.delete(cb);
+  }
+
   destroy(): void {
     this.svg?.remove();
     this.svg = null;
     this.handlers.clear();
+    this.mapHandlers.clear();
   }
 }
 
