@@ -47,6 +47,13 @@ Overené 2026-11-04 cez Zenodo API.
 Nasadenie nemá DB, dlaždice robí zo snapshotu `data/snapshot/tiles/` (`make export`). Dátum, SHA256 súborov,
 počty prvkov a licencie sú v `data/snapshot/tiles/manifest.json`; nasadenie ho zverejní ako `/tiles/manifest.json`.
 
+## Písma a ikony podkladovej mapy (T4-02)
+
+`app/scripts/fetch-map-assets.mjs` sťahuje archív `protomaps/basemaps-assets` na pevnom commite
+`028c18f713baecad011301ff7a69acc39bcc2ae7` a pred rozbalením overí jeho SHA256
+`57e40e8c512bd8042d0a3a251f19d0d1c8523ad963c666c3c6643bada4dc92d0` (aj pri `MAP_ASSETS_ARCHIVE`).
+Licencie: písma SIL OFL 1.1 (`/map/fonts/OFL.txt`), ikony MIT z `tangrams/icons` (`/map/sprites/LICENSE.md`).
+
 ## Overené SHA256 (dataset freeze)
 
 | Súbor | SHA256 | Dátum |
