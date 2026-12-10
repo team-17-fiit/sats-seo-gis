@@ -38,15 +38,20 @@ const STATIC_CACHE = 'sats-static'; // /_next/static/ – názvy s hashom, preto
 const PAGES_CACHE = 'sats-pages'; // navštívené stránky (T4-07) – ostávajú aj po novom nasadení
 const DATA_CACHE = 'sats-data'; // geometrie trás /geo/*.json, ktoré návštevník otvoril na mape (T4-07)
 const TILES_CACHE = 'sats-tiles-v1'; // vlastné dlaždice PMTiles – patrí T4-08, activate ju nemaže
+// Hlavička a adresáre .pmtiles (všetko pred dátami dlaždíc). Bez nich nejde offline ani jedna dlaždica súboru,
+// a pmtiles.js si ich po prvom načítaní drží v pamäti a znova nežiada – preto nesmú vypadnúť pri strope
+// TILES_MAX_ENTRIES (inak sa po dlhšom prezeraní mapy offline nezobrazí nič). Maže ich len nový ETag (T5-09).
+const TILES_META_CACHE = 'sats-tiles-meta-v1';
 // písma a ikony podkladovej mapy (T4-02); pri zmene COMMIT vo fetch-map-assets.mjs zvýšiť číslo -> staré sa zmažú
 const MAP_CACHE = 'sats-map-v1';
 // Stropy počtu záznamov (najstaršie sa zmažú), aby cache po mnohých návštevách a nasadeniach nerástli donekonečna.
 const STATIC_MAX_ENTRIES = 120;
 const PAGES_MAX_ENTRIES = 60; // stránka má ~5–15 kB (gzip) -> najviac rádovo 1 MB
 const DATA_MAX_ENTRIES = 30; // geometria trasy má desiatky kB
-// Kúsky .pmtiles (hlavička, adresáre, dlaždice) – dlaždica má ~1–50 kB, 400 kúskov je rádovo 5–15 MB.
-// Pokryje niekoľko trás a miest, ktoré si návštevník pozrel; celé Slovensko (~38 MB) sa vopred nesťahuje.
-const TILES_MAX_ENTRIES = 400;
+// Dlaždice .pmtiles (bez hlavičky a adresárov) – dlaždica má ~1–80 kB. Do tej istej cache idú vlastné dlaždice
+// (sats.pmtiles) aj podkladová mapa (basemap.pmtiles), jeden pohľad na mapu je desiatky dlaždíc.
+// 1000 kúskov je rádovo 20–50 MB a pokryje niekoľko trás a miest, ktoré si návštevník pozrel (T5-09).
+const TILES_MAX_ENTRIES = 1000;
 // Písmo je rozdelené po 256 znakov (súbor ~2–80 kB); slovenské a okolité názvy potrebujú len pár rozsahov.
 const MAP_MAX_ENTRIES = 80;
 
@@ -66,7 +71,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, DATA_CACHE, TILES_CACHE, MAP_CACHE]);
+      const keep = new Set([SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, DATA_CACHE, TILES_CACHE, TILES_META_CACHE, MAP_CACHE]);
       const names = await caches.keys();
       await Promise.all(names.filter((n) => n.startsWith('sats-') && !keep.has(n)).map((n) => caches.delete(n)));
       await trimCache(STATIC_CACHE, STATIC_MAX_ENTRIES);
@@ -177,7 +182,8 @@ function isTilesRequest(url) {
  *   - pmtiles.js pri rovnakom súbore žiada stále tie isté rozsahy, preto ich offline nájde.
  *   - Nové nasadenie mení súbor (iný ETag). Keď sieť vráti iný ETag ako uložené kúsky, kúsky toho súboru
  *     sa zmažú – staré adresáre by k novým dlaždiciam nepasovali.
- *   - Strop TILES_MAX_ENTRIES; znovu prečítaný kúsok (napr. hlavička) sa posunie medzi najnovšie.
+ *   - Strop TILES_MAX_ENTRIES platí len pre dlaždice; hlavička a adresáre idú do TILES_META_CACHE bez stropu,
+ *     lebo pmtiles.js ich v rámci návštevy žiada len raz a bez nich offline nejde nič (T5-09).
  */
 function handleTilesRequest(event) {
   const range = parseRange(event.request.headers.get('range'));
@@ -204,36 +210,79 @@ async function tilesNetworkFirst(event, range) {
   try {
     response = await fetch(request);
   } catch (err) {
-    const saved = await caches.match(key, { cacheName: TILES_CACHE });
+    const saved =
+      (await caches.match(key, { cacheName: TILES_META_CACHE })) ?? (await caches.match(key, { cacheName: TILES_CACHE }));
     if (!saved) throw err; // kúsok, ktorý návštevník ešte nevidel -> rovnaká chyba ako bez SW
     return new Response(saved.body, { status: 206, statusText: 'Partial Content', headers: saved.headers });
   }
   // ukladá sa len skutočná čiastočná odpoveď; 200 (server ignoroval Range) je celý súbor – ten nie
-  if (response.status === 206) event.waitUntil(saveTilesChunk(request.url, key, response.clone()));
+  if (response.status === 206) event.waitUntil(saveTilesChunk(request.url, key, range, response.clone()));
   return response;
 }
 
-async function saveTilesChunk(href, key, response) {
+async function saveTilesChunk(href, key, range, response) {
   const etag = response.headers.get('etag');
-  const cache = await caches.open(TILES_CACHE);
+  const prefix = tilesKey(href, { start: 0, end: 0 }).split('?')[0];
+  const [tiles, meta] = await Promise.all([caches.open(TILES_CACHE), caches.open(TILES_META_CACHE)]);
   if (etag) {
-    // iný ETag = nový súbor po nasadení: kúsky starého súboru zmazať
-    const prefix = tilesKey(href, { start: 0, end: 0 }).split('?')[0];
-    const keys = await cache.keys();
-    const stale = await Promise.all(
-      keys
-        .filter((k) => k.url.startsWith(`${prefix}?sw-range=`))
-        .map(async (k) => ((await cache.match(k))?.headers.get('etag') !== etag ? k : null)),
-    );
-    await Promise.all(stale.filter(Boolean).map((k) => cache.delete(k)));
+    // iný ETag = nový súbor po nasadení: kúsky starého súboru zmazať (dlaždice aj hlavičku a adresáre).
+    // Stačí porovnať s uloženými kúskami v meta cache (je malá) – pri zhode sa veľká cache dlaždíc neprechádza.
+    const sample = async (cache) => (await cache.keys()).find((k) => k.url.startsWith(`${prefix}?sw-range=`));
+    const metaKey = await sample(meta);
+    const tileKey = metaKey ? null : await sample(tiles);
+    const known = metaKey || tileKey ? (await (metaKey ? meta : tiles).match(metaKey ?? tileKey))?.headers.get('etag') : etag;
+    if (known !== etag) {
+      tileDataOffsets.delete(prefix);
+      for (const cache of [tiles, meta]) {
+        const keys = (await cache.keys()).filter((k) => k.url.startsWith(`${prefix}?sw-range=`));
+        await Promise.all(keys.map((k) => cache.delete(k)));
+      }
+    }
   }
+  const body = await response.arrayBuffer();
   const headers = new Headers();
   for (const name of ['content-type', 'content-range', 'etag', 'last-modified', 'content-length']) {
     const value = response.headers.get(name);
     if (value) headers.set(name, value);
   }
-  await cache.put(key, new Response(await response.arrayBuffer(), { status: 200, headers }));
-  await trimCache(TILES_CACHE, TILES_MAX_ENTRIES);
+  if (range.start === 0) {
+    const offset = tileDataOffset(body);
+    if (offset !== null) tileDataOffsets.set(prefix, offset);
+  }
+  if (await isTilesMeta(prefix, range, meta)) {
+    await meta.put(key, new Response(body, { status: 200, headers }));
+  } else {
+    await tiles.put(key, new Response(body, { status: 200, headers }));
+    await trimCache(TILES_CACHE, TILES_MAX_ENTRIES);
+  }
+}
+
+/** Začiatok dát dlaždíc podľa súboru (prefix adresy) – zistený z hlavičky, aby sa nečítala z cache stále. */
+const tileDataOffsets = new Map();
+
+/**
+ * Hlavička PMTiles v3: "PMTiles" + verzia 3, na bajte 56 je začiatok dát dlaždíc (uint64, little-endian).
+ * Všetko pred ním je hlavička, koreňový adresár, metadáta a listové adresáre. Iný formát -> null.
+ */
+function tileDataOffset(buffer) {
+  if (buffer.byteLength < 127) return null;
+  const bytes = new Uint8Array(buffer, 0, 8);
+  if (String.fromCharCode(...bytes.subarray(0, 7)) !== 'PMTiles' || bytes[7] !== 3) return null;
+  return Number(new DataView(buffer).getBigUint64(56, true));
+}
+
+/** Patrí kúsok k hlavičke alebo adresárom (nesmie vypadnúť), alebo je to dlaždica? */
+async function isTilesMeta(prefix, range, meta) {
+  if (range.start === 0) return true;
+  if (!tileDataOffsets.has(prefix)) {
+    // SW mohol medzitým zaspať a stratiť pamäť – začiatok dát prečítať z uloženej hlavičky
+    const keys = await meta.keys();
+    const header = keys.find((k) => k.url.startsWith(`${prefix}?sw-range=0-`));
+    const offset = header ? tileDataOffset(await (await meta.match(header)).arrayBuffer()) : null;
+    if (offset === null) return false;
+    tileDataOffsets.set(prefix, offset);
+  }
+  return range.start < tileDataOffsets.get(prefix);
 }
 
 // ----------------------------------------------------------------------------- 2. Stránky (T4-06, T4-07)
