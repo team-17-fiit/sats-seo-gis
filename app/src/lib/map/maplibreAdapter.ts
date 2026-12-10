@@ -88,8 +88,15 @@ export class MapLibreAdapter implements MapAdapter {
           const lngLat: LngLat = [e.lngLat.lng, e.lngLat.lat];
           this.mapClickHandlers.forEach((cb) => cb(lngLat));
         });
+        // Zlyhanie mapy = nenačítal sa štýl. Chyba jednej dlaždice (offline kúsok, ktorý návštevník ešte nevidel,
+        // alebo výpadok siete) mapu nezhodí – MapLibre ju vynechá a zvyšok vykreslí. Predtým každá chyba pred
+        // dokončením prvého vykreslenia (map.loaded() je false, kým sa sťahujú dlaždice) zrušila celú mapu (T5-09).
+        let styleLoaded = false;
+        map.once('style.load', () => {
+          styleLoaded = true;
+        });
         map.on('error', (e) => {
-          if (!map.loaded()) reject(e.error);
+          if (!styleLoaded) reject(e.error);
         });
       } catch (err) {
         reject(err);

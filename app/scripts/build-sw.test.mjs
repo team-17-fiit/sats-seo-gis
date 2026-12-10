@@ -180,7 +180,7 @@ describe('sw.js – inštalácia a aktivácia', () => {
   });
 
   it('activate zmaže naše staré cache, nechá uložené stránky a dáta, dlaždice (T4-08) a cudzie cache, zapne navigation preload', async () => {
-    const keep = ['iny-web', 'sats-data', 'sats-map-v1', 'sats-pages', 'sats-shell-test', 'sats-static', 'sats-tiles-v1'];
+    const keep = ['iny-web', 'sats-data', 'sats-map-v1', 'sats-pages', 'sats-shell-test', 'sats-static', 'sats-tiles-meta-v1', 'sats-tiles-v1'];
     const sw = loadSw({ cachesInit: Object.fromEntries(['sats-shell-old', ...keep].map((n) => [n, []])) });
     await lifecycle(sw, 'activate');
     expect([...sw.caches.store.keys()].sort()).toEqual(keep);
@@ -463,7 +463,7 @@ describe('sw.js – dlaždice PMTiles (T4-08)', () => {
     const res = await get(sw, '0-16383').settled();
     expect(res.status).toBe(206);
     expect(await res.text()).toBe('data 0-16383 "v1"');
-    const saved = sw.caches.store.get('sats-tiles-v1').get(KEY('0-16383'));
+    const saved = sw.caches.store.get('sats-tiles-meta-v1').get(KEY('0-16383')); // hlavička -> meta cache
     expect(saved.status).toBe(200); // Cache API 206 neprijme
     expect(saved.headers.get('content-range')).toBe('bytes 0-16383/1000000');
   });
@@ -493,9 +493,10 @@ describe('sw.js – dlaždice PMTiles (T4-08)', () => {
     await get(sw, '16384-20000').settled();
     etag = '"v2"';
     await get(sw, '0-16383').settled();
-    const cache = sw.caches.store.get('sats-tiles-v1');
-    expect([...cache.keys()]).toEqual([KEY('0-16383')]);
-    expect(cache.get(KEY('0-16383')).headers.get('etag')).toBe('"v2"');
+    expect([...sw.caches.store.get('sats-tiles-v1').keys()]).toEqual([]);
+    const meta = sw.caches.store.get('sats-tiles-meta-v1');
+    expect([...meta.keys()]).toEqual([KEY('0-16383')]);
+    expect(meta.get(KEY('0-16383')).headers.get('etag')).toBe('"v2"');
   });
 
   it('server bez podpory Range (200, celý súbor) – vráti sa, ale neuloží', async () => {
@@ -505,14 +506,50 @@ describe('sw.js – dlaždice PMTiles (T4-08)', () => {
     expect(sw.caches.store.get('sats-tiles-v1')?.size ?? 0).toBe(0);
   });
 
-  it('najviac 400 kúskov; najstaršie sa zmažú', async () => {
-    const entries = Array.from({ length: 400 }, (_, i) => [KEY(`${i * 10}-${i * 10 + 9}`), new Response('x', { headers: { etag: '"v1"' } })]);
+  it('najviac 1000 dlaždíc; najstaršie sa zmažú', async () => {
+    const entries = Array.from({ length: 1000 }, (_, i) => [KEY(`${(i + 1) * 10}-${(i + 1) * 10 + 9}`), new Response('x', { headers: { etag: '"v1"' } })]);
     const sw = loadSw({ network: rangeServer(), cachesInit: { 'sats-tiles-v1': entries } });
     await get(sw, '999000-999999').settled();
     const keys = [...sw.caches.store.get('sats-tiles-v1').keys()];
-    expect(keys).toHaveLength(400);
-    expect(keys[0]).toBe(KEY('10-19'));
+    expect(keys).toHaveLength(1000);
+    expect(keys[0]).toBe(KEY('20-29'));
     expect(keys.at(-1)).toBe(KEY('999000-999999'));
+  });
+
+  /** Hlavička PMTiles v3 so začiatkom dát dlaždíc na `tileData` (bajt 56). */
+  const pmtilesServer = (tileData) => async (req) => {
+    const [, a, b] = /bytes=(\d+)-(\d+)/.exec(req.headers?.get('range') ?? '') ?? [];
+    let body = `data ${a}-${b}`;
+    if (Number(a) === 0) {
+      const buf = new Uint8Array(16384);
+      buf.set([...'PMTiles'].map((c) => c.charCodeAt(0)));
+      buf[7] = 3;
+      new DataView(buf.buffer).setBigUint64(56, BigInt(tileData), true);
+      body = buf;
+    }
+    return new Response(body, { status: 206, headers: { 'content-range': `bytes ${a}-${b}/1000000`, etag: '"v1"' } });
+  };
+
+  it('hlavička a adresáre (pred dátami dlaždíc) idú do meta cache, dlaždice do sats-tiles-v1 (T5-09)', async () => {
+    const sw = loadSw({ network: pmtilesServer(50000) });
+    await get(sw, '0-16383').settled();
+    await get(sw, '20000-29999').settled(); // listový adresár
+    await get(sw, '60000-60999').settled(); // dlaždica
+    expect([...sw.caches.store.get('sats-tiles-meta-v1').keys()]).toEqual([KEY('0-16383'), KEY('20000-29999')]);
+    expect([...sw.caches.store.get('sats-tiles-v1').keys()]).toEqual([KEY('60000-60999')]);
+  });
+
+  it('hlavička nevypadne ani pri plnej cache dlaždíc a bez siete sa vráti (T5-09)', async () => {
+    let online = true;
+    const server = pmtilesServer(50000);
+    const tiles = Array.from({ length: 1000 }, (_, i) => [KEY(`${100000 + i * 10}-${100000 + i * 10 + 9}`), new Response('x', { headers: { etag: '"v1"' } })]);
+    const sw = loadSw({ network: async (r) => { if (!online) throw new TypeError('Failed to fetch'); return server(r); }, cachesInit: { 'sats-tiles-v1': tiles } });
+    await get(sw, '0-16383').settled();
+    for (let i = 0; i < 5; i++) await get(sw, `${900000 + i * 10}-${900000 + i * 10 + 9}`).settled();
+    expect(sw.caches.store.get('sats-tiles-v1').size).toBe(1000);
+    online = false;
+    const res = await get(sw, '0-16383').settled();
+    expect(res.status).toBe(206);
   });
 });
 
