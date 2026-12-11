@@ -36,6 +36,13 @@ kraj nemajú. Názvy krajov a kategórií SK/EN sú v `data/seed/regions.json` a
 prehliadač a každú zmenu do nej hneď zapíše; odkaz je teda zároveň uložený aj zdieľaný itinerár. Logika:
 `app/src/lib/itinerary.ts`. Canonical aj sitemap majú len čistú adresu bez itinerára.
 
+**Moje miesta na mape (T5-15, S5-6):** na každej mape (úvod, trasa, miesto) si návštevník po kliknutí na
+„Pridať miesto“ pridá vlastný bod kliknutím do mapy alebo tlačidlom „Pridať sem“ (stred mapy, pre klávesnicu),
+premenuje ho a zmaže. Formulár je na širokej obrazovke bublina na mape, na úzkej a v statickom náhľade panel pod
+mapou. Komponent `MyPlaces` sa načíta až po mape a pracuje len cez `MapAdapter` – na to pribudli `setLayerData`
+(prekreslenie bodov), `getView` (stred a zoom) a `openPopup` (bublina s vlastným obsahom; statický náhľad vráti
+`null`). Logika: `app/src/lib/myPlaces.ts`. Uloženie v prehliadači a zdieľanie odkazom pridá T5-16.
+
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.
 

@@ -3,7 +3,7 @@
 import { clusterPoints, resolveClusterOptions, type Cluster, type ScreenPoint } from './cluster';
 import {
   UNESCO_COLOR, type FeatureCollection, type LayerSpec, type LngLat, type MapAdapter, type MapOptions, type PointFeature,
-  type Unsubscribe,
+  type PointsLayerSpec, type Unsubscribe,
 } from './types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -35,8 +35,12 @@ export class StaticImageAdapter implements MapAdapter {
   private handlers = new Set<(id: string) => void>();
   private mapHandlers = new Set<(lngLat: LngLat) => void>();
   private bounds: [LngLat, LngLat] = SK_BOUNDS;
+  private view: { center: LngLat; zoom: number } = { center: [19.7, 48.7], zoom: 6.5 };
+  /** vrstvy bodov (každá vo vlastnej <g data-layer>), aby ich setLayerData vedel prekresliť (T5-15) */
+  private pointLayers = new Map<string, { spec: PointsLayerSpec; g: SVGGElement }>();
 
   async mount(el: HTMLElement, opts: MapOptions): Promise<void> {
+    this.view = { center: opts.center, zoom: opts.zoom };
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${WIDTH} ${HEIGHT}`);
     svg.setAttribute('role', 'img');
@@ -75,6 +79,32 @@ export class StaticImageAdapter implements MapAdapter {
       }
       return;
     }
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('data-layer', spec.id);
+    this.svg.appendChild(g);
+    this.pointLayers.set(spec.id, { spec, g });
+    this.drawPoints(g, spec);
+  }
+
+  setLayerData(id: string, data: FeatureCollection<PointFeature>): void {
+    const layer = this.pointLayers.get(id);
+    if (!layer) return;
+    layer.spec = { ...layer.spec, data };
+    layer.g.replaceChildren();
+    this.drawPoints(layer.g, layer.spec);
+  }
+
+  getView(): { center: LngLat; zoom: number } {
+    // statický náhľad sa neposúva – stred je ten, s ktorým sa mapa pripojila
+    return this.view;
+  }
+
+  openPopup(): null {
+    // bublinu statický náhľad nemá; formulár vlastného miesta sa ukáže pod mapou (T5-15)
+    return null;
+  }
+
+  private drawPoints(target: SVGGElement, spec: PointsLayerSpec): void {
     const points: ScreenPoint[] = (spec.data as FeatureCollection<PointFeature>).features.map((f) => {
       const [x, y] = project(f.geometry.coordinates, this.bounds);
       return { id: f.properties.id, x, y, label: f.properties.label ?? f.properties.name, unesco: f.properties.unesco, color: f.properties.color };
@@ -84,13 +114,17 @@ export class StaticImageAdapter implements MapAdapter {
     const groups = cluster ? clusterPoints(points, cluster.radius) : points.map((p) => ({ ...p, count: 1, members: [p] }));
 
     for (const g of groups) {
-      if (g.count === 1) this.drawPoint(this.svg, g.members[0], g.members[0].color ?? spec.color);
-      else this.drawCluster(this.svg, g, spec.color);
+      if (g.count === 1) this.drawPoint(target, g.members[0], g.members[0].color ?? spec.color, spec.stroke);
+      else this.drawCluster(target, g, spec.color);
     }
   }
 
-  private drawPoint(svg: SVGSVGElement, p: ScreenPoint, color: string): void {
+  private drawPoint(svg: SVGElement, p: ScreenPoint, color: string, stroke?: string): void {
     const dot = circle(p.x, p.y, p.unesco ? 11 : 9, color);
+    if (stroke) {
+      dot.setAttribute('stroke', stroke);
+      dot.setAttribute('stroke-width', '3');
+    }
     if (p.unesco) {
       // UNESCO zastávka (⋆): rovnaký jantárový okraj ako v MapLibre
       dot.setAttribute('stroke', UNESCO_COLOR);
@@ -104,7 +138,7 @@ export class StaticImageAdapter implements MapAdapter {
   }
 
   /** Zhluk: väčší kruh s počtom bodov; názvy sú v <title>. Statický náhľad nemá zoom, preto zhluk nie je klikateľný. */
-  private drawCluster(svg: SVGSVGElement, c: Cluster, color: string): void {
+  private drawCluster(svg: SVGElement, c: Cluster, color: string): void {
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('data-cluster-count', String(c.count));
     g.appendChild(title(c.members.map((m) => m.label).join(', ')));
@@ -133,6 +167,7 @@ export class StaticImageAdapter implements MapAdapter {
   }
 
   destroy(): void {
+    this.pointLayers.clear();
     this.svg?.remove();
     this.svg = null;
     this.handlers.clear();
