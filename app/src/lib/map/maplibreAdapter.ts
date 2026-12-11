@@ -9,7 +9,8 @@ import { localeFor } from './mapLocale';
 import { pmtilesSource } from './pmtilesSource';
 import { poiColorExpression } from './style';
 import {
-  UNESCO_COLOR, type LayerSpec, type LngLat, type MapAdapter, type MapOptions, type TilesLayerSpec, type Unsubscribe,
+  UNESCO_COLOR, type FeatureCollection, type LayerSpec, type LngLat, type MapAdapter, type MapOptions, type PointFeature,
+  type TilesLayerSpec, type Unsubscribe,
 } from './types';
 
 const IS_UNESCO: maplibregl.ExpressionSpecification = ['==', ['get', 'unesco'], true];
@@ -49,6 +50,8 @@ export class MapLibreAdapter implements MapAdapter {
   readonly kind = 'maplibre' as const;
   private map: maplibregl.Map | null = null;
   private pending: LayerSpec[] = [];
+  /** pohľad pred pripojením mapy (getView sa dá volať aj vtedy) */
+  private initialView: { center: LngLat; zoom: number } = { center: [19.7, 48.7], zoom: 6.5 };
   // Vlastný príznak namiesto map.loaded(): to vráti false hneď po addSource (načítavajú sa dáta),
   // takže druhá vrstva by skončila v `pending` navždy – 'load' sa už znova nespustí.
   private styleReady = false;
@@ -60,6 +63,7 @@ export class MapLibreAdapter implements MapAdapter {
   private mapClickHandlers = new Set<(lngLat: LngLat) => void>();
 
   async mount(el: HTMLElement, opts: MapOptions): Promise<void> {
+    this.initialView = { center: opts.center, zoom: opts.zoom };
     const style = opts.style ?? (await defaultStyle());
     this.labelFont = typeof style === 'string' ? 'Noto Sans Bold' : BASEMAP_FONT;
     return new Promise((resolve, reject) => {
@@ -116,6 +120,36 @@ export class MapLibreAdapter implements MapAdapter {
     return () => this.mapClickHandlers.delete(cb);
   }
 
+  setLayerData(id: string, data: FeatureCollection<PointFeature>): void {
+    const waiting = this.pending.find((p) => p.id === id);
+    if (waiting && waiting.kind === 'points') {
+      waiting.data = data;
+      return;
+    }
+    (this.map?.getSource(id) as GeoJSONSource | undefined)?.setData(data as never);
+  }
+
+  getView(): { center: LngLat; zoom: number } {
+    if (!this.map) return this.initialView;
+    const c = this.map.getCenter();
+    return { center: [c.lng, c.lat], zoom: this.map.getZoom() };
+  }
+
+  openPopup(lngLat: LngLat, content: HTMLElement, onClose: () => void): Unsubscribe | null {
+    const map = this.map;
+    if (!map) return null;
+    // closeOnClick: false – klik do mapy (napr. posun) formulár nezavrie; fokus riadi komponent sám
+    const popup = new maplibregl.Popup({ closeOnClick: false, focusAfterOpen: false, maxWidth: '22rem', className: 'map-form-popup' })
+      .setLngLat(lngLat)
+      .setDOMContent(content)
+      .addTo(map);
+    popup.on('close', onClose);
+    return () => {
+      popup.off('close', onClose);
+      popup.remove();
+    };
+  }
+
   destroy(): void {
     this.map?.remove();
     this.map = null;
@@ -160,8 +194,9 @@ export class MapLibreAdapter implements MapAdapter {
       paint: {
         'circle-radius': ['case', IS_UNESCO, 9, 7],
         'circle-color': ['coalesce', ['get', 'color'], spec.color],
-        'circle-stroke-width': ['case', IS_UNESCO, 3, 2],
-        'circle-stroke-color': ['case', IS_UNESCO, UNESCO_COLOR, '#fff'],
+        'circle-stroke-width': spec.stroke ? 3 : ['case', IS_UNESCO, 3, 2],
+        // vlastné miesta (T5-15): biely bod s tmavým okrajom – nepletie sa s farbami skupín ani trás
+        'circle-stroke-color': spec.stroke ?? ['case', IS_UNESCO, UNESCO_COLOR, '#fff'],
       },
     });
     this.interactiveLayers.push(spec.id);
@@ -169,7 +204,7 @@ export class MapLibreAdapter implements MapAdapter {
     map.on('click', spec.id, (e) => {
       const props = e.features?.[0]?.properties as { id?: string; name?: string; label?: string } | undefined;
       if (!props) return;
-      new maplibregl.Popup().setLngLat(e.lngLat).setText(props.label ?? props.name ?? '').addTo(map);
+      if (spec.popup !== false) new maplibregl.Popup().setLngLat(e.lngLat).setText(props.label ?? props.name ?? '').addTo(map);
       if (props.id) this.clickHandlers.forEach((cb) => cb(props.id as string));
     });
     map.on('mouseenter', spec.id, () => { map.getCanvas().style.cursor = 'pointer'; });
