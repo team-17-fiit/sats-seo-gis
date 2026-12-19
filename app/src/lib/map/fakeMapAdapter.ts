@@ -1,5 +1,5 @@
 // Falošná implementácia pre unit testy (TestContext z kap. 5.1.4): zaznamenáva volania.
-import type { LayerSpec, LngLat, MapAdapter, MapOptions, Unsubscribe } from './types';
+import type { FeatureCollection, LayerSpec, LngLat, MapAdapter, MapOptions, PointFeature, Unsubscribe } from './types';
 
 export class FakeMapAdapter implements MapAdapter {
   readonly kind = 'fake' as const;
@@ -7,6 +7,8 @@ export class FakeMapAdapter implements MapAdapter {
   view: { center: LngLat; zoom: number } | null = null;
   layers: LayerSpec[] = [];
   destroyed = false;
+  /** otvorená bublina (openPopup) – null, keď žiadna nie je */
+  popup: { lngLat: LngLat; content: HTMLElement; onClose: () => void } | null = null;
   private handlers = new Set<(id: string) => void>();
   private mapHandlers = new Set<(lngLat: LngLat) => void>();
 
@@ -41,6 +43,31 @@ export class FakeMapAdapter implements MapAdapter {
   /** Testovacia pomôcka: nasimuluje klik na voľné miesto mapy. */
   clickAt(lngLat: LngLat): void {
     this.mapHandlers.forEach((cb) => cb(lngLat));
+  }
+
+  setLayerData(id: string, data: FeatureCollection<PointFeature>): void {
+    const i = this.layers.findIndex((l) => l.id === id);
+    const layer = this.layers[i];
+    if (layer?.kind === 'points') this.layers[i] = { ...layer, data };
+  }
+
+  getView(): { center: LngLat; zoom: number } {
+    return this.view ?? { center: [0, 0], zoom: 0 };
+  }
+
+  openPopup(lngLat: LngLat, content: HTMLElement, onClose: () => void): Unsubscribe {
+    const popup = { lngLat, content, onClose };
+    this.popup = popup;
+    return () => {
+      if (this.popup === popup) this.popup = null;
+    };
+  }
+
+  /** Testovacia pomôcka: používateľ zavrel bublinu krížikom. */
+  closePopup(): void {
+    const popup = this.popup;
+    this.popup = null;
+    popup?.onClose();
   }
 
   destroy(): void {

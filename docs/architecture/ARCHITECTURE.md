@@ -36,6 +36,22 @@ kraj nemajú. Názvy krajov a kategórií SK/EN sú v `data/seed/regions.json` a
 prehliadač a každú zmenu do nej hneď zapíše; odkaz je teda zároveň uložený aj zdieľaný itinerár. Logika:
 `app/src/lib/itinerary.ts`. Canonical aj sitemap majú len čistú adresu bez itinerára.
 
+**Moje miesta na mape (T5-15, S5-6):** na každej mape (úvod, trasa, miesto) si návštevník po kliknutí na
+„Pridať miesto“ pridá vlastný bod kliknutím do mapy alebo tlačidlom „Pridať sem“ (stred mapy, pre klávesnicu),
+premenuje ho a zmaže. Formulár je na širokej obrazovke bublina na mape, na úzkej a v statickom náhľade panel pod
+mapou. Komponent `MyPlaces` sa načíta až po mape a pracuje len cez `MapAdapter` – na to pribudli `setLayerData`
+(prekreslenie bodov), `getView` (stred a zoom) a `openPopup` (bublina s vlastným obsahom; statický náhľad vráti
+`null`). Logika: `app/src/lib/myPlaces.ts`.
+
+**Uloženie a zdieľanie vlastných miest (T5-16, S5-6):** miesta sa ukladajú do `localStorage` (kľúč
+`sats-seo-gis:my-places`, JSON `{v: 1, places: [{name, lon, lat}]}`), spoločne pre všetky mapy webu. Každý prístup
+k úložisku je v `try/catch`; keď ho prehliadač nepovolí, miesta fungujú do obnovenia stránky a poznámka pod
+zoznamom ponúkne Zdieľať. Pri uložených miestach ukáže mapa ešte pred načítaním počet miest a po načítaní ich
+zobrazí; mapa sa kvôli nim sama nenačíta (úvodný JS a LCP ostávajú rovnaké). Tlačidlo Zdieľať pošle odkaz na
+aktuálnu stránku s parametrom `m` pre každé miesto: `?m=šírka,dĺžka,názov` (názov cez `encodeURIComponent`).
+Takýto odkaz načíta mapu, pridá miesta k uloženým (rovnaké vynechá, nad 25 nepridá a ohlási), nastaví výrez na
+ne a parameter z adresy odstráni (`history.replaceState`); canonical ostáva bez parametra.
+
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.
 

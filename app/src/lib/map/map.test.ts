@@ -74,6 +74,48 @@ describe('FakeMapAdapter', () => {
   });
 });
 
+describe('MapAdapter pre vlastné miesta (T5-15)', () => {
+  const fc = (ids: string[]) => ({
+    type: 'FeatureCollection' as const,
+    features: ids.map((id) => ({
+      type: 'Feature' as const,
+      properties: { id, name: id },
+      geometry: { type: 'Point' as const, coordinates: [17, 48] as [number, number] },
+    })),
+  });
+
+  it('setLayerData vymení dáta vrstvy bodov a ostatné vrstvy nechá', async () => {
+    const map = new FakeMapAdapter();
+    map.addLayer({ id: 'peaks', kind: 'points', color: '#000', data: fc(['rysy']) });
+    map.addLayer({ id: 'my-places', kind: 'points', color: '#fff', stroke: '#14221b', popup: false, data: fc([]) });
+    map.setLayerData('my-places', fc(['miesto-1']));
+    expect(map.layers[1]).toMatchObject({ id: 'my-places', popup: false, stroke: '#14221b', data: fc(['miesto-1']) });
+    expect(map.layers[0]).toMatchObject({ id: 'peaks', data: fc(['rysy']) });
+  });
+
+  it('getView vráti pohľad po pripojení a po setView', async () => {
+    const map = new FakeMapAdapter();
+    await map.mount({} as HTMLElement, { center: [19.7, 48.7], zoom: 6.5 });
+    expect(map.getView()).toEqual({ center: [19.7, 48.7], zoom: 6.5 });
+    map.setView([17.1, 48.1], 12);
+    expect(map.getView()).toEqual({ center: [17.1, 48.1], zoom: 12 });
+  });
+
+  it('openPopup: zatvorenie z kódu nevolá onClose, zatvorenie krížikom áno', () => {
+    const map = new FakeMapAdapter();
+    let closed = 0;
+    const content = {} as HTMLElement;
+    const close = map.openPopup([17, 48], content, () => closed++);
+    expect(map.popup).toMatchObject({ lngLat: [17, 48], content });
+    close();
+    expect(map.popup).toBeNull();
+    expect(closed).toBe(0);
+    map.openPopup([17, 48], content, () => closed++);
+    map.closePopup();
+    expect(closed).toBe(1);
+  });
+});
+
 describe('static projection', () => {
   it('maps the bounds corners to the SVG corners (y grows downwards)', () => {
     expect(project(SK_BOUNDS[0], SK_BOUNDS, 1000, 600)).toEqual([0, 600]);
