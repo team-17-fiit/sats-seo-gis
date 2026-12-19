@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ShareButton from '@/components/ShareButton';
 import type { itineraryTexts, shareTexts } from '@/lib/i18n';
-import { addStops, itinerarySearch, MAX_STOPS, moveStop, parseItinerary, removeStop, straightLineKm } from '@/lib/itinerary';
+import { addStops, itinerarySearch, MAX_STOPS, moveStop, parseItinerary, removeStop, reverseStops, straightLineKm } from '@/lib/itinerary';
 import { fill, plural } from '@/lib/plural';
 
 export type ItineraryPlace = { slug: string; name: string; category: string; lat: number; lon: number; href: string };
@@ -106,6 +106,14 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
     announce(fill(texts.moved, { name: nameOf(slug), pos: next.indexOf(slug) + 1, total: next.length }));
   }
 
+  function reverse() {
+    if (slugs.length < 2) return;
+    const next = reverseStops(slugs);
+    focusNext.current = 'reverse';
+    setSlugs(next);
+    announce(fill(texts.reversed, { first: nameOf(next[0]), last: nameOf(next[next.length - 1]) }));
+  }
+
   function clear() {
     focusNext.current = 'heading';
     setSlugs([]);
@@ -158,9 +166,16 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
           <p className="muted">{texts.empty}</p>
         ) : (
           <>
-            <p className="itinerary-summary">
-              {stops.length < 2 ? count(stops.length) : fill(texts.summaryKm, { count: count(stops.length), km })}
-            </p>
+            <div className="itinerary-tools">
+              <p className="itinerary-summary">
+                {stops.length < 2 ? count(stops.length) : fill(texts.summaryKm, { count: count(stops.length), km })}
+              </p>
+              {stops.length > 1 && (
+                <button type="button" className="itinerary-btn small" data-focus="reverse" aria-controls="itinerary-stops" onClick={reverse}>
+                  <span aria-hidden="true">⇅ </span>{texts.reverse}
+                </button>
+              )}
+            </div>
             <ol className="itinerary-stops" id="itinerary-stops">
               {stops.map((p, i) => (
                 <li key={p.slug}>
