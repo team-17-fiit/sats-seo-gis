@@ -6,9 +6,12 @@
 // do mapy (canvas MapLibre sa ovláda šípkami a +/−) a stav sa ohlási čítačke; pri chybe sa fokus vráti na tlačidlo.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FeatureCollection, LayerSpec, LineFeature, LngLat, MapAdapter, MapUiTexts } from '@/lib/map';
+import { hasSharedPlaces, loadPlaces } from '@/lib/myPlaces';
+import { fill } from '@/lib/plural';
 import type { MyPlacesTexts } from './MyPlaces';
 
-// Moje miesta (T5-15) sa sťahujú až po kliknutí na „Pridať miesto“ – nie sú v úvodnom JS stránky ani v JS mapy
+// Moje miesta (T5-15) sa sťahujú až po kliknutí na „Pridať miesto“, alebo po načítaní mapy, keď sú miesta uložené
+// či v odkaze (T5-16) – nie sú v úvodnom JS stránky ani v JS mapy
 // (rozpočet „MapLibre pridal ≤ 215 kB“ v budgets.spec.js). Dovtedy je v rohu mapy len tlačidlo nižšie.
 const MyPlaces = lazy(() => import('./MyPlaces'));
 
@@ -72,6 +75,9 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
   const [announce, setAnnounce] = useState('');
   /** Moje miesta: 'off' = len tlačidlo, 'loading' = komponent sa sťahuje, 'on' = komponent je pripojený */
   const [myPlaces, setMyPlaces] = useState<'off' | 'loading' | 'on'>('off');
+  const [savedPlaces, setSavedPlaces] = useState(0);
+  const [fromLink, setFromLink] = useState(false);
+  const [showPlaces, setShowPlaces] = useState(false);
   /** klik do mapy počas sťahovania komponentu MyPlaces – nestratí sa, komponent z neho vytvorí miesto */
   const pendingClick = useRef<LngLat | null>(null);
   const offPendingClick = useRef<(() => void) | null>(null);
@@ -130,6 +136,23 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
     }
   }
 
+  useEffect(() => {
+    if (!texts.myPlaces) return;
+    setSavedPlaces(loadPlaces(texts.myPlaces.defaultName).length);
+    setFromLink(hasSharedPlaces(window.location.search));
+  }, [texts.myPlaces]);
+
+  useEffect(() => {
+    if (fromLink && status === 'idle') void load();
+  });
+
+  useEffect(() => {
+    if (status !== 'ready' || !texts.myPlaces || myPlaces !== 'off' || (!fromLink && savedPlaces === 0)) return;
+    setShowPlaces(true);
+    setMyPlaces('loading');
+    if (fromLink) boxRef.current?.scrollIntoView({ block: 'center' });
+  }, [status, myPlaces, fromLink, savedPlaces, texts.myPlaces]);
+
   // fokus po načítaní: tlačidlo zmizlo, bez toho by fokus spadol na <body> (WCAG 2.4.3)
   useEffect(() => {
     if (!hadFocus.current) return;
@@ -173,6 +196,9 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
             {text}
           </button>
         )}
+        {showButton && texts.myPlaces && savedPlaces > 0 && (
+          <p className="my-places-saved">{fill(texts.myPlaces.saved, { count: savedPlaces })}</p>
+        )}
         {/* tlačidlo „Pridať miesto“, kým sa komponent MyPlaces nestiahne; ten potom ukáže vlastné na tom istom mieste */}
         {status === 'ready' && texts.myPlaces && myPlaces !== 'on' && (
           <div className="my-places-tools">
@@ -212,7 +238,7 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
             map={mapRef.current}
             box={boxRef.current}
             texts={texts.myPlaces}
-            startAdding
+            startAdding={!showPlaces}
             takePendingClick={takePendingClick}
             onReady={myPlacesReady}
           />

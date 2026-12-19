@@ -10,14 +10,16 @@
 //     náhľade panel pod mapou; zoznam miest s Premenovať a Zmazať je vždy pod mapou (body na canvase
 //     nie sú fokusovateľné, zoznam je cesta k nim pre klávesnicu a čítačku)
 //   - zmeny ohlasuje aria-live, fokus sa po uložení, zrušení či zmazaní vráti na rozumné miesto, Escape zruší
-// Miesta žijú zatiaľ len v pamäti stránky; uloženie v prehliadači a zdieľanie odkazom pridá T5-16.
+// Uloženie v prehliadači a zdieľanie odkazom (T5-16): lib/myPlaces.ts (loadPlaces, savePlaces, placesShareUrl).
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ShareButton from '@/components/ShareButton';
 import type { myPlacesTexts } from '@/lib/i18n';
 import type { LngLat, MapAdapter } from '@/lib/map';
 import {
-  addPlace, defaultName, formatCoords, isMyPlaceId, MAX_PLACES, MY_PLACES_LAYER, NAME_MAX, placesToGeoJSON, removePlace, renamePlace,
-  roundCoord, type MyPlace,
+  addPlace, defaultName, formatCoords, isMyPlaceId, loadPlaces, MAX_PLACES, mergePlaces, MY_PLACES_LAYER, NAME_MAX, parseSharedPlaces,
+  parseStoredPlaces, placesSearch, placesShareUrl, placesToGeoJSON, removePlace, renamePlace, roundCoord, savePlaces, STORAGE_KEY,
+  viewForPlaces, type MergeResult, type MyPlace, type SharedPlaces,
 } from '@/lib/myPlaces';
 import { fill } from '@/lib/plural';
 
@@ -46,7 +48,13 @@ type Props = {
 };
 
 export default function MyPlaces({ map, box, texts, startAdding = false, takePendingClick, onReady }: Props) {
-  const [places, setPlaces] = useState<MyPlace[]>([]);
+  const [start] = useState(() => {
+    const shared = parseSharedPlaces(window.location.search);
+    return { shared, merged: mergePlaces(loadPlaces(texts.defaultName), shared.places, texts.defaultName) };
+  });
+  const [places, setPlaces] = useState<MyPlace[]>(start.merged.places);
+  const [persisted, setPersisted] = useState(true);
+  const [notice, setNotice] = useState('');
   const [adding, setAdding] = useState(startAdding);
   const [editing, setEditing] = useState<Editing>(null);
   const [name, setName] = useState('');
@@ -108,6 +116,16 @@ export default function MyPlaces({ map, box, texts, startAdding = false, takePen
       focus('add'); // fokus bol na dočasnom tlačidle v MapLoader, ktoré teraz zmizne
       announce(texts.hint);
     }
+    const { shared, merged } = start;
+    if (shared.places.length + shared.dropped > 0) {
+      const url = new URL(window.location.href);
+      window.history.replaceState(window.history.state, '', url.pathname + placesSearch([], url.search) + url.hash);
+      const view = viewForPlaces(shared.places, box.clientWidth, box.clientHeight);
+      if (view) map.setView(view.center, view.zoom);
+      const message = linkMessage(merged, shared, texts);
+      setNotice(message);
+      if (!startAdding) announce(message);
+    }
     onReady?.();
     return () => {
       offMap();
@@ -126,6 +144,18 @@ export default function MyPlaces({ map, box, texts, startAdding = false, takePen
     // názov rozpracovaného miesta sa do mapy nepíše pri každom písmene – stačí poloha
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, places, editing]);
+
+  useEffect(() => {
+    setPersisted(savePlaces(places));
+  }, [places]);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) setPlaces(parseStoredPlaces(e.newValue, texts.defaultName));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [texts.defaultName]);
 
   // 3) šírka okna – bublina alebo panel
   useEffect(() => {
@@ -185,6 +215,7 @@ export default function MyPlaces({ map, box, texts, startAdding = false, takePen
   });
 
   function toggleAdding() {
+    setNotice('');
     if (adding || editing?.kind === 'new') {
       cancel();
       return;
@@ -246,6 +277,7 @@ export default function MyPlaces({ map, box, texts, startAdding = false, takePen
     const i = places.indexOf(p);
     const next = removePlace(places, id);
     const neighbour = next[i] ?? next[i - 1];
+    setNotice('');
     focus(neighbour ? `${neighbour.id}:remove` : 'add');
     if (editing) setEditing(null);
     setName('');
@@ -305,12 +337,13 @@ export default function MyPlaces({ map, box, texts, startAdding = false, takePen
       <div className="my-places" ref={root}>
         {/* aria-live musí byť v DOM od začiatku, inak čítačka prvú zmenu neohlási */}
         <p className="visually-hidden" aria-live="polite" id="my-places-status">{status}</p>
-        {(places.length > 0 || (form && !inPopup)) && (
+        {(places.length > 0 || (form && !inPopup) || notice) && (
           <section aria-labelledby="my-places-heading" id="my-places">
             <h2 id="my-places-heading">
               <span className="my-places-swatch" aria-hidden="true" />
               {texts.heading} ({places.length})
             </h2>
+            {notice && <p className="my-places-notice">{notice}</p>}
             {!inPopup && form}
             {places.length > 0 && (
               <>
@@ -332,7 +365,10 @@ export default function MyPlaces({ map, box, texts, startAdding = false, takePen
                     </li>
                   ))}
                 </ul>
-                <p className="note">{texts.note}</p>
+                <div className="my-places-share">
+                  <ShareButton url={placesShareUrl(window.location.href, places)} title={texts.shareTitle} texts={texts.share} />
+                </div>
+                <p className="note">{persisted ? texts.note : texts.notSaved}</p>
               </>
             )}
           </section>
@@ -340,6 +376,13 @@ export default function MyPlaces({ map, box, texts, startAdding = false, takePen
       </div>
     </>
   );
+}
+
+function linkMessage(merged: MergeResult, shared: SharedPlaces, texts: MyPlacesTexts): string {
+  if (!shared.places.length) return texts.fromLinkInvalid;
+  const parts = [merged.added ? fill(texts.fromLink, { count: merged.added, total: merged.places.length }) : merged.overLimit ? '' : texts.fromLinkKnown];
+  if (merged.overLimit) parts.push(fill(texts.fromLinkFull, { count: merged.overLimit, max: MAX_PLACES }));
+  return parts.filter(Boolean).join(' ');
 }
 
 function PlaceForm({ title, coords, name, placeholder, onName, onSave, onCancel, onRemove, inPopup, texts }: {
