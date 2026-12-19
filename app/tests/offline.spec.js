@@ -152,7 +152,8 @@ test('.pmtiles: prečítaný kúsok dlaždíc funguje aj bez siete, neprečítan
 
   const online = await read('0-127');
   expect(online.status).toBe(206);
-  await expect.poll(() => page.evaluate(async () => (await (await caches.open('sats-tiles-v1')).keys()).length)).toBe(1);
+  // kúsok od začiatku súboru je hlavička – ukladá sa do sats-tiles-meta-v1, ktorú strop dlaždíc nemaže (T5-09)
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open('sats-tiles-meta-v1')).keys()).length)).toBe(1);
 
   await context.setOffline(true);
   expect(await read('0-127'), 'uložený kúsok: rovnaká 206 odpoveď ako zo siete').toEqual(online);
