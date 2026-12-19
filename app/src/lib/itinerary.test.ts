@@ -8,6 +8,7 @@ import {
   moveStop,
   parseItinerary,
   removeStop,
+  reverseStops,
   straightLineKm,
 } from './itinerary';
 import { getPaths } from './paths';
@@ -91,6 +92,24 @@ describe('úpravy itinerára', () => {
     expect(moveStop(s, 'a', -1)).toEqual(s);
     expect(moveStop(s, 'c', 1)).toEqual(s);
     expect(moveStop(s, 'x', 1)).toEqual(s);
+  });
+});
+
+describe('otočenie smeru (T5-24)', () => {
+  it('reverseStops obráti poradie a pôvodný zoznam nezmení', () => {
+    const s = ['devin', 'bojnicky-zamok', 'banska-stiavnica'];
+    expect(reverseStops(s)).toEqual(['banska-stiavnica', 'bojnicky-zamok', 'devin']);
+    expect(s).toEqual(['devin', 'bojnicky-zamok', 'banska-stiavnica']);
+    expect(reverseStops(reverseStops(s))).toEqual(s);
+    expect(reverseStops(['devin'])).toEqual(['devin']);
+    expect(reverseStops([])).toEqual([]);
+  });
+
+  it('dĺžka sa po otočení prepočíta z nového poradia a je rovnaká', () => {
+    const points = { a: { lat: 48.14, lon: 17.1 }, b: { lat: 48.79, lon: 18.58 }, c: { lat: 48.46, lon: 18.9 } };
+    const km = (order: string[]) => straightLineKm(order.map((k) => points[k as keyof typeof points]));
+    expect(km(reverseStops(['a', 'b', 'c']))).toBe(km(['a', 'b', 'c']));
+    expect(itinerarySearch(reverseStops(['a', 'b', 'c']), '?utm=x')).toBe('?utm=x&i=c,b,a');
   });
 });
 

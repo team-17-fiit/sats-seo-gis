@@ -7,7 +7,8 @@ import { BASEMAP_FONT, basemapStylePath, resolveBasemapStyle } from './basemapSt
 import { resolveClusterOptions } from './cluster';
 import { localeFor } from './mapLocale';
 import { pmtilesSource } from './pmtilesSource';
-import { poiColorExpression } from './style';
+import { poiGroupLayerId } from './surroundings';
+import { POI_GROUPS, poiGroupFilter } from './style';
 import {
   UNESCO_COLOR, type FeatureCollection, type LayerSpec, type LngLat, type MapAdapter, type MapOptions, type PointFeature,
   type TilesLayerSpec, type Unsubscribe,
@@ -59,6 +60,10 @@ export class MapLibreAdapter implements MapAdapter {
   private labelFont = 'Noto Sans Bold';
   // vrstvy s bodmi, zhlukmi a trasami – klik na ne nie je „klik na voľnú mapu“ (onMapClick)
   private interactiveLayers: string[] = [];
+  /** vrstvy MapLibre patriace k id z addLayer / skupine miest (setLayerVisible, T5-17) */
+  private layerGroups = new Map<string, string[]>();
+  /** vypnuté vrstvy – platí aj pre tie, ktoré sa pridajú neskôr */
+  private hiddenLayers = new Set<string>();
   private clickHandlers = new Set<(id: string) => void>();
   private mapClickHandlers = new Set<(lngLat: LngLat) => void>();
 
@@ -92,8 +97,15 @@ export class MapLibreAdapter implements MapAdapter {
           const lngLat: LngLat = [e.lngLat.lng, e.lngLat.lat];
           this.mapClickHandlers.forEach((cb) => cb(lngLat));
         });
+        // Zlyhanie mapy = nenačítal sa štýl. Chyba jednej dlaždice (offline kúsok, ktorý návštevník ešte nevidel,
+        // alebo výpadok siete) mapu nezhodí – MapLibre ju vynechá a zvyšok vykreslí. Predtým každá chyba pred
+        // dokončením prvého vykreslenia (map.loaded() je false, kým sa sťahujú dlaždice) zrušila celú mapu (T5-09).
+        let styleLoaded = false;
+        map.once('style.load', () => {
+          styleLoaded = true;
+        });
         map.on('error', (e) => {
-          if (!map.loaded()) reject(e.error);
+          if (!styleLoaded) reject(e.error);
         });
       } catch (err) {
         reject(err);
@@ -150,7 +162,30 @@ export class MapLibreAdapter implements MapAdapter {
     };
   }
 
+  setLayerVisible(id: string, visible: boolean): void {
+    if (visible) this.hiddenLayers.delete(id);
+    else this.hiddenLayers.add(id);
+    this.applyVisibility(id);
+  }
+
+  /** Nastaví viditeľnosť všetkých vrstiev MapLibre, ktoré patria k id (ak už na mape sú). */
+  private applyVisibility(id: string): void {
+    const map = this.map;
+    if (!map) return;
+    const visibility = this.hiddenLayers.has(id) ? 'none' : 'visible';
+    for (const layer of this.layerGroups.get(id) ?? []) {
+      if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', visibility);
+    }
+  }
+
+  /** Zapamätá vrstvy MapLibre k id a hneď im nastaví viditeľnosť (vrstva mohla byť vypnutá ešte pred pridaním). */
+  private registerLayers(id: string, layers: string[]): void {
+    this.layerGroups.set(id, [...(this.layerGroups.get(id) ?? []), ...layers]);
+    this.applyVisibility(id);
+  }
+
   destroy(): void {
+    this.layerGroups.clear();
     this.map?.remove();
     this.map = null;
     this.styleReady = false;
@@ -179,6 +214,7 @@ export class MapLibreAdapter implements MapAdapter {
       map.addLayer({ id: `${spec.id}-casing`, type: 'line', source: spec.id, layout, paint: { 'line-color': '#fff', 'line-width': 7 } });
       map.addLayer({ id: spec.id, type: 'line', source: spec.id, layout, paint: { 'line-color': spec.color, 'line-width': 4 } });
       this.interactiveLayers.push(spec.id);
+      this.registerLayers(spec.id, [`${spec.id}-casing`, spec.id]);
       return;
     }
 
@@ -200,6 +236,7 @@ export class MapLibreAdapter implements MapAdapter {
       },
     });
     this.interactiveLayers.push(spec.id);
+    this.registerLayers(spec.id, cluster ? [spec.id, `${spec.id}-clusters`, `${spec.id}-cluster-count`] : [spec.id]);
 
     map.on('click', spec.id, (e) => {
       const props = e.features?.[0]?.properties as { id?: string; name?: string; label?: string } | undefined;
@@ -223,7 +260,6 @@ export class MapLibreAdapter implements MapAdapter {
 
     const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
     const pathsId = `${spec.id}-paths`;
-    const poisId = `${spec.id}-pois`;
     const drawPaths = spec.paths === undefined || spec.paths.length > 0;
     // len vybrané trasy (stránka miesta: trasy cez miesto); bez výberu všetky
     const only = spec.paths?.length
@@ -235,22 +271,30 @@ export class MapLibreAdapter implements MapAdapter {
       map.addLayer({ id: pathsId, type: 'line', source: spec.id, 'source-layer': 'paths', layout, ...only,
         paint: { 'line-color': ['coalesce', ['get', 'colour'], spec.color], 'line-width': 3 } });
     }
-    map.addLayer({
-      id: poisId,
-      type: 'circle',
-      source: spec.id,
-      'source-layer': 'pois',
-      ...(spec.poisMinZoom !== undefined && { minzoom: spec.poisMinZoom }),
-      paint: {
-        'circle-radius': ['case', ['==', ['get', 'tier'], 1], 6, 4],
-        // farba podľa skupiny kategórie (T3-10, lib/map/style.ts)
-        'circle-color': poiColorExpression() as maplibregl.ExpressionSpecification,
-        'circle-stroke-width': ['case', IS_UNESCO, 3, 1.5],
-        'circle-stroke-color': ['case', IS_UNESCO, UNESCO_COLOR, '#fff'],
-      },
+    // každá skupina miest je samostatná vrstva, aby sa dala na mape vypnúť (T5-18); spolu kreslia všetky miesta
+    const groupLayers = POI_GROUPS.filter((g) => g.id === 'other' || g.categories.length > 0).map((g) => {
+      const id = poiGroupLayerId(spec.id, g.id);
+      map.addLayer({
+        id,
+        type: 'circle',
+        source: spec.id,
+        'source-layer': 'pois',
+        filter: poiGroupFilter(g.id) as maplibregl.FilterSpecification,
+        ...(spec.poisMinZoom !== undefined && { minzoom: spec.poisMinZoom }),
+        paint: {
+          'circle-radius': ['case', ['==', ['get', 'tier'], 1], 6, 4],
+          // farba podľa skupiny kategórie (T3-10, lib/map/style.ts)
+          'circle-color': g.color,
+          'circle-stroke-width': ['case', IS_UNESCO, 3, 1.5],
+          'circle-stroke-color': ['case', IS_UNESCO, UNESCO_COLOR, '#fff'],
+        },
+      });
+      this.registerLayers(id, [id]);
+      return id;
     });
+    if (drawPaths) this.registerLayers(pathsId, [`${pathsId}-casing`, pathsId]);
 
-    const tileLayers = drawPaths ? [pathsId, poisId] : [poisId];
+    const tileLayers = drawPaths ? [pathsId, ...groupLayers] : groupLayers;
     this.interactiveLayers.push(...tileLayers);
     for (const id of tileLayers) {
       map.on('click', id, (e) => {
@@ -259,7 +303,7 @@ export class MapLibreAdapter implements MapAdapter {
         const lang = document.documentElement.lang === 'en' ? 'en' : 'sk';
         const name = (lang === 'en' ? props.name_en : props.name_sk) ?? props.name_sk ?? '';
         new maplibregl.Popup().setLngLat(e.lngLat).setText(name).addTo(map);
-        if (id === poisId && props.slug) this.clickHandlers.forEach((cb) => cb(props.slug as string));
+        if (id !== pathsId && props.slug) this.clickHandlers.forEach((cb) => cb(props.slug as string));
       });
       map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });

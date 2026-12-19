@@ -77,6 +77,10 @@ export function moveStop(current: readonly string[], slug: string, by: -1 | 1): 
   return next;
 }
 
+export function reverseStops(current: readonly string[]): string[] {
+  return [...current].reverse();
+}
+
 type Point = { lat: number; lon: number };
 
 /** Vzdialenosť dvoch bodov vzdušnou čiarou v km (haversine, polomer Zeme 6371 km). */

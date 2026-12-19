@@ -109,5 +109,10 @@ export interface MapAdapter {
    * nevolá; `null`, keď adaptér bublinu nevie (statický náhľad) – komponent vtedy ukáže formulár pod mapou.
    */
   openPopup(lngLat: LngLat, content: HTMLElement, onClose: () => void): Unsubscribe | null;
+  /**
+   * Zapne alebo vypne vrstvu (T5-17): `id` z addLayer (s jej zhlukmi a lemom), alebo skupinu miest z dlaždíc
+   * `poiGroupLayerId(id dlaždíc, skupina)`. Platí aj pre vrstvu, ktorá ešte nie je pridaná (nastaví sa pri addLayer).
+   */
+  setLayerVisible(id: string, visible: boolean): void;
   destroy(): void;
 }

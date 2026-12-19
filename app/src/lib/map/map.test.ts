@@ -150,3 +150,13 @@ describe('vlastné dlaždice PMTiles (T3-09)', () => {
     expect(map.layers[0]).toMatchObject({ id: 'sats', kind: 'tiles', url: '/tiles/sats.pmtiles' });
   });
 });
+
+describe('setLayerVisible (T5-17)', () => {
+  it('FakeMapAdapter si pamätá vypnuté vrstvy a zapnutie ich vráti', () => {
+    const map = new FakeMapAdapter();
+    map.setLayerVisible('peaks', false);
+    map.setLayerVisible('sats-pois-nature', false);
+    map.setLayerVisible('peaks', true);
+    expect([...map.hidden]).toEqual(['sats-pois-nature']);
+  });
+});

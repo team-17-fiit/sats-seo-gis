@@ -42,6 +42,12 @@ main{max-width:var(--page-width);margin:0 auto;padding:0 var(--space-3) var(--sp
 .map-legend-line{width:24px;height:4px;border-radius:2px;box-shadow:0 0 0 1.5px #fff}
 .map-legend-unesco{width:14px;height:14px;border-radius:50%;border:3px solid #ffb300}
 .map-legend-point{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}
+/* prepínače vrstiev (T5-18): rovnaký vzhľad ako legenda, checkbox s veľkým cieľom kliknutia (WCAG 2.5.8) */
+.map-toggles{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);margin:var(--space-2) 0 0;padding:0;border:0;font-size:var(--text-sm)}
+.map-toggles legend{float:left;width:100%;padding:0;margin-bottom:var(--space-1);font-weight:600}
+.map-toggles label{display:inline-flex;align-items:center;gap:var(--space-2);min-height:24px;cursor:pointer}
+.map-toggles input{width:18px;height:18px;margin:0;accent-color:var(--color-forest)}
+.map-toggles input:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}
 /* popup MapLibre má biele pozadie aj v tmavej téme – text musí byť tmavý (T3-10) */
 .maplibregl-popup-content{color:#14221b}
 /* Zdieľať (T4-19) */
@@ -91,6 +97,7 @@ main{max-width:var(--page-width);margin:0 auto;padding:0 var(--space-3) var(--sp
 .stops li{margin:.2rem 0}
 .badge{margin-left:var(--space-2);padding:0 .4rem;font-size:var(--text-xs);font-weight:700;border:1px solid currentColor;border-radius:var(--radius-sm)}
 .note,.muted{opacity:.75;font-size:var(--text-sm)}
+.nearby-source{margin:var(--space-2) 0 0;font-size:var(--text-sm)}
 .static-map{position:absolute;inset:0;width:100%;height:100%}
 .path-links{list-style:none;padding:0}
 .path-links li{display:flex;align-items:center;gap:var(--space-2);margin:var(--space-1) 0}
@@ -175,3 +182,5 @@ main:focus{outline:none}
 .my-places-notice{margin:0 0 var(--space-2);font-size:var(--text-sm)}
 .my-places-share .share{margin-top:0}
 .my-places-share .share-status{margin:0;font-size:var(--text-sm)}
+.itinerary-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);margin:0 0 var(--space-2)}
+.itinerary-tools .itinerary-summary{margin:0}

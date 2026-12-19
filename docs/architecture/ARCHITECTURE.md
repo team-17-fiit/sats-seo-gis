@@ -25,16 +25,25 @@ flowchart LR
 
 **Prečo web nečaká na API:** stránky sa vygenerujú vopred (pri `npm run build`) ako hotové HTML.
 Vyhľadávač ich tak vidí celé a načítajú sa rýchlo – to je hlavná požiadavka zadania (SEO).
-API pridáva len doplnky, napr. „miesta v okolí“ alebo vyhľadávanie miest (T4-16):
+API pridáva len doplnky, napr. vyhľadávanie miest (T4-16):
 `/api/v1/pois?q=cerveny&category=castle&region=SK-BL` (názov aj bez diakritiky, kategória, kraj) a zoznamy pre
 filtre `/api/v1/regions` (kraje) a `/api/v1/categories` (kategórie s počtom miest). Kraj miesta sa určí z hraníc
 krajov Natural Earth; miesto tesne za zjednodušenou hranicou (do 2 km) dostane najbližší kraj, miesta v zahraničí
 kraj nemajú. Názvy krajov a kategórií SK/EN sú v `data/seed/regions.json` a `data/seed/categories.json`.
 
+**Miesta v okolí bez servera (T5-19):** blok „V okolí“ na stránke miesta a trasy sa vypočíta pri `npm run build`
+zo snapshotu dlaždíc `data/snapshot/tiles/pois.geojsonl.gz` (všetky schválené miesta, OSM ODbL + naše zastávky),
+takže je priamo v HTML – funguje na GitHub Pages bez API, offline aj pre vyhľadávače. Do 5 km sa vyberie 8 miest,
+najprv dôležitejšie (tier 1, 2), potom bližšie; zoznam je zoradený podľa vzdialenosti, bez názvov bez písmen
+(„01“) a opakovaní. Pod zoznamom je zdroj © OpenStreetMap contributors (ODbL). Logika: `app/src/lib/nearbyStatic.ts`.
+Predtým sa blok sťahoval z `/api/v1/pois?near=`, API však na webe nie je nasadené, takže sa nezobrazoval.
+
 **Itinerár bez servera (T4-18):** plánovač výletu (`/itinerar/`, `/en/itinerary/`) ukladá itinerár len do adresy
 (`?i=devin,bojnicky-zamok` – slugy miest v poradí), nie do databázy ani cookies. Stránka je statická, adresu číta
 prehliadač a každú zmenu do nej hneď zapíše; odkaz je teda zároveň uložený aj zdieľaný itinerár. Logika:
 `app/src/lib/itinerary.ts`. Canonical aj sitemap majú len čistú adresu bez itinerára.
+Tlačidlo „Otočiť smer“ (T5-24, S5-8) obráti poradie zastávok (`reverseStops`). Čísla zastávok, dĺžka a adresa sa
+odvodzujú z poradia, takže sa prepočítajú samy; to isté platí pre trasu po cestách a čas, keď ich S5-8 doplní.
 
 **Moje miesta na mape (T5-15, S5-6):** na každej mape (úvod, trasa, miesto) si návštevník po kliknutí na
 „Pridať miesto“ pridá vlastný bod kliknutím do mapy alebo tlačidlom „Pridať sem“ (stred mapy, pre klávesnicu),
@@ -51,6 +60,14 @@ zobrazí; mapa sa kvôli nim sama nenačíta (úvodný JS a LCP ostávajú rovna
 aktuálnu stránku s parametrom `m` pre každé miesto: `?m=šírka,dĺžka,názov` (názov cez `encodeURIComponent`).
 Takýto odkaz načíta mapu, pridá miesta k uloženým (rovnaké vynechá, nad 25 nepridá a ohlási), nastaví výrez na
 ne a parameter z adresy odstráni (`history.replaceState`); canonical ostáva bez parametra.
+
+**Zapínanie a vypínanie vrstiev (T5-17, T5-18, S5-7):** pod mapou sú checkboxy – na úvodnej mape vrcholy a skupiny
+miest („Zobraziť na mape“), na stránke trasy a miesta skupiny miest v okolí („Miesta v okolí“). Miesta z dlaždíc sa
+kreslia ako samostatná vrstva pre každú skupinu (`sats-pois-heritage`, `-towns`, `-nature`, `-other`; filter
+`poiGroupFilter` v `lib/map/style.ts`, nezaradená kategória padne do „ostatné“), `MapAdapter.setLayerVisible(id,
+visible)` ich vypína cez `visibility` v MapLibre, v statickom náhľade skryje skupinu bodov SVG. Voľba sa pamätá
+v prehliadači a dá sa poslať v odkaze (`?skryt=peaks,sats-pois-nature`; odkaz má prednosť). Logika:
+`app/src/lib/layerToggle.ts`. Body samotnej stránky (zastávky trasy, bod miesta) sa nevypínajú.
 
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.
