@@ -90,3 +90,54 @@ def test_route_path_records_share_of_path(cur):
     )
     share = cur.fetchone()[0]
     assert 0 < share < 100
+
+
+# --- varianty úsekov podľa profilu (T5-12, T5-20) ---
+
+PROFILES = {"foot", "bike", "car_fast", "car_backroads"}
+
+
+def test_every_segment_has_a_variant_for_every_profile(cur):
+    cur.execute(
+        """SELECT s.path_id, s.seq, array_agg(v.profile) FROM canonical.path_segment s
+           LEFT JOIN canonical.path_variant v ON v.path_id = s.path_id AND v.seq = s.seq
+           GROUP BY s.path_id, s.seq"""
+    )
+    rows = cur.fetchall()
+    assert rows
+    assert all(set(profiles) == PROFILES for _, _, profiles in rows)
+
+
+def _variant(cur, profile):
+    # Svätý Jur (seq 2) -> Pezinok: vo fixtures poľná cesta 8001, diaľnica 8002 a cesta II. triedy 8003
+    cur.execute(
+        """SELECT v.surface, v.length_m, v.duration_s,
+                  ST_DWithin(v.geom::geography, ST_SetSRID(ST_MakePoint(17.2440, 48.2690), 4326)::geography, 5),
+                  ST_DWithin(v.geom::geography, ST_SetSRID(ST_MakePoint(17.2100, 48.2650), 4326)::geography, 5),
+                  ST_Equals(v.geom, s.geom)
+           FROM canonical.path_variant v
+           JOIN canonical.path p ON p.id = v.path_id
+           JOIN canonical.path_segment s ON s.path_id = v.path_id AND s.seq = v.seq
+           WHERE p.slug = 'malokarpatska-vinna-cesta' AND v.seq = 2 AND v.profile = %s""",
+        (profile,),
+    )
+    keys = ("surface", "length_m", "duration_s", "motorway", "secondary", "same_as_segment")
+    return dict(zip(keys, cur.fetchone(), strict=True))
+
+
+def test_car_fast_variant_takes_the_motorway(cur):
+    v = _variant(cur, "car_fast")
+    assert v["surface"] == "osm" and v["motorway"] and not v["secondary"]
+
+
+def test_car_backroads_variant_avoids_the_motorway(cur):
+    v = _variant(cur, "car_backroads")
+    assert v["surface"] == "osm" and v["secondary"] and not v["motorway"]
+    fast = _variant(cur, "car_fast")
+    assert v["length_m"] > fast["length_m"] and v["duration_s"] > fast["duration_s"]
+
+
+def test_foot_variant_is_the_segment_line_and_slower_than_bike(cur):
+    foot, bike = _variant(cur, "foot"), _variant(cur, "bike")
+    assert foot["same_as_segment"] and not foot["motorway"] and not bike["motorway"]
+    assert foot["duration_s"] > bike["duration_s"] > _variant(cur, "car_backroads")["duration_s"]
