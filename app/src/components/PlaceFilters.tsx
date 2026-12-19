@@ -1,6 +1,6 @@
 'use client';
 // Filtre miest na úvodnej stránke (T4-17): kategória a kraj z REST API (T4-16). Ak API nie je nastavené
-// alebo nebeží, blok sa nezobrazí – stránka ostáva plnohodnotná (static-first), rovnako ako NearbyPois.
+// alebo nebeží, blok sa nezobrazí – stránka ostáva plnohodnotná (static-first), (miesta v okolí už API nepotrebujú, T5-19).
 // Prístupnosť (T4-14): výsledok ohlási krátky stavový riadok („Nájdené: 11 miest.“), ktorý je v DOM od začiatku;
 // zoznam odkazov už nie je live región – čítačka predtým čítala celý zoznam (a prvú zmenu nemusela ohlásiť vôbec).
 import Link from 'next/link';

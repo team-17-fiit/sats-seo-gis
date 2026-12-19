@@ -25,11 +25,18 @@ flowchart LR
 
 **Prečo web nečaká na API:** stránky sa vygenerujú vopred (pri `npm run build`) ako hotové HTML.
 Vyhľadávač ich tak vidí celé a načítajú sa rýchlo – to je hlavná požiadavka zadania (SEO).
-API pridáva len doplnky, napr. „miesta v okolí“ alebo vyhľadávanie miest (T4-16):
+API pridáva len doplnky, napr. vyhľadávanie miest (T4-16):
 `/api/v1/pois?q=cerveny&category=castle&region=SK-BL` (názov aj bez diakritiky, kategória, kraj) a zoznamy pre
 filtre `/api/v1/regions` (kraje) a `/api/v1/categories` (kategórie s počtom miest). Kraj miesta sa určí z hraníc
 krajov Natural Earth; miesto tesne za zjednodušenou hranicou (do 2 km) dostane najbližší kraj, miesta v zahraničí
 kraj nemajú. Názvy krajov a kategórií SK/EN sú v `data/seed/regions.json` a `data/seed/categories.json`.
+
+**Miesta v okolí bez servera (T5-19):** blok „V okolí“ na stránke miesta a trasy sa vypočíta pri `npm run build`
+zo snapshotu dlaždíc `data/snapshot/tiles/pois.geojsonl.gz` (všetky schválené miesta, OSM ODbL + naše zastávky),
+takže je priamo v HTML – funguje na GitHub Pages bez API, offline aj pre vyhľadávače. Do 5 km sa vyberie 8 miest,
+najprv dôležitejšie (tier 1, 2), potom bližšie; zoznam je zoradený podľa vzdialenosti, bez názvov bez písmen
+(„01“) a opakovaní. Pod zoznamom je zdroj © OpenStreetMap contributors (ODbL). Logika: `app/src/lib/nearbyStatic.ts`.
+Predtým sa blok sťahoval z `/api/v1/pois?near=`, API však na webe nie je nasadené, takže sa nezobrazoval.
 
 **Itinerár bez servera (T4-18):** plánovač výletu (`/itinerar/`, `/en/itinerary/`) ukladá itinerár len do adresy
 (`?i=devin,bojnicky-zamok` – slugy miest v poradí), nie do databázy ani cookies. Stránka je statická, adresu číta
@@ -79,6 +86,7 @@ v prehliadači a dá sa poslať v odkaze (`?skryt=peaks,sats-pois-nature`; odkaz
 | `poi_path` | ktoré miesto je na ktorej trase a v akom poradí |
 | `source`, `licence` | odkiaľ dáta sú a pod akou licenciou – **každé miesto ich musí mať** |
 | `route`, `route_segment` | trasa z OSM (napr. EuroVelo) > podtrasa (`parent_id`) > úseky s geometriou |
+| `path_variant` | úsek našej trasy pre každý profil (pešo, bicykel, auto po diaľnici, auto po okreskách): čiara, dĺžka, čas |
 
 Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/db/migrations/`.
 
@@ -86,7 +94,11 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
 
 1. **Načítanie** – skripty v `backend/pipelines/` (`load_osm`, `load_geonames`, `load_rurallure`, `load_sopsr`, `load_pusr`, `seed_paths`) uložia surové dáta.
 2. **Kontrola** – `promote` zahodí duplicity a zlé riadky (bez mena, mimo Slovenska, bez licencie) do karantény
-   a úseky našich trás medzi zastávkami povedie po sieti ciest a chodníkov z OSM (najkratšia cesta, `pipelines/network.py`).
+   a úseky našich trás medzi zastávkami povedie po sieti ciest a chodníkov z OSM (`pipelines/network.py`).
+   Každý úsek vyráta pre štyri **profily** – pešo, bicykel, auto po diaľnici, auto po okreskách – a uloží čiaru,
+   dĺžku a čas do `canonical.path_variant`. Profil určuje povolené typy ciest (OSM `highway`), rýchlosť a
+   penalizácie: auto po okreskách nesmie na diaľnicu ani rýchlostnú cestu, peší a cyklista tiež nie.
+   Časy sú orientačné: rýchlosť podľa typu cesty, bez prevýšenia a bez jednosmeriek.
 3. **Wikidata** – `load_wikidata` doplní miestam s Wikidata ID opis SK/EN, obrázok, web a príznak UNESCO;
    `load_commons` k obrázkom doplní autora a licenciu z Wikimedia Commons (`canonical.poi_image`).
 4. **Overenie** – `validate` skontroluje, že je všetko v poriadku. Potom `refresh_marts` obnoví `marts.mart_search`

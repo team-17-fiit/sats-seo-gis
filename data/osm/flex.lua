@@ -53,6 +53,7 @@ tables.osm_route_member = osm2pgsql.define_table({
 })
 
 -- Sieť ciest a chodníkov: po nej sa hľadá cesta medzi zastávkami našich trás.
+-- Sú tu aj diaľnice a rýchlostné cesty (profily auta, T5-12); kto po nich nesmie, určuje pipelines/network.py.
 tables.osm_way = osm2pgsql.define_table({
     name = 'osm_way',
     schema = 'staging',
@@ -63,9 +64,8 @@ tables.osm_way = osm2pgsql.define_table({
     },
 })
 
--- Cesty, po ktorých sa nedá ísť pešo ani na bicykli, alebo ešte neexistujú.
-local NOT_WALKABLE = {
-    motorway = true, motorway_link = true, trunk = true, trunk_link = true,
+-- Cesty, po ktorých sa nedá ísť pešo, na bicykli ani autom, alebo ešte neexistujú.
+local NOT_ROUTABLE = {
     construction = true, proposed = true, raceway = true, bus_guideway = true,
     platform = true, elevator = true, corridor = true, abandoned = true,
 }
@@ -133,7 +133,7 @@ end
 
 function osm2pgsql.process_way(object)
     local hw = object.tags.highway
-    if hw and not NOT_WALKABLE[hw] and object.tags.access ~= 'private' and object.tags.access ~= 'no'
+    if hw and not NOT_ROUTABLE[hw] and object.tags.access ~= 'private' and object.tags.access ~= 'no'
         and object.tags.area ~= 'yes' then
         tables.osm_way:insert({ highway = hw, geom = object:as_linestring() })
     end
