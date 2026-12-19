@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { UNESCO_COLOR } from './types';
-import { LEGEND_GROUPS, PEAK_COLOR, POI_GROUPS, poiColorExpression, poiGroupOf } from './style';
+import { LEGEND_GROUPS, PEAK_COLOR, POI_GROUPS, poiColorExpression, poiGroupFilter, poiGroupOf } from './style';
 
 const data = (file: string) => JSON.parse(readFileSync(path.join(process.cwd(), 'public', 'data', file), 'utf8'));
 const trailColours: string[] = data('paths.json').map((p: { colour: string }) => p.colour.toLowerCase());
@@ -45,6 +45,30 @@ describe('štýl mapy (T3-10)', () => {
     expect(expr.slice(0, 2)).toEqual(['match', ['get', 'category']]);
     expect(expr[expr.indexOf('castle') + 1]).toBe(poiGroupOf('castle').color);
     expect(expr.at(-1)).toBe(poiGroupOf('ufo').color);
+  });
+});
+
+describe('skupiny miest ako samostatné vrstvy (T5-18)', () => {
+  /** Vyhodnotí náš filter (len výrazy, ktoré používa poiGroupFilter) pre kategóriu. */
+  const matches = (filter: unknown[], category: string): boolean => {
+    if (filter[0] === '!') return !matches(filter[1] as unknown[], category);
+    const list = (filter[2] as unknown[])[1] as string[];
+    return list.includes(category);
+  };
+
+  it('každé miesto patrí práve do jednej vrstvy – aj neznáma kategória (padne do „ostatné“)', () => {
+    const groups = POI_GROUPS.filter((g) => g.id === 'other' || g.categories.length > 0);
+    for (const c of [...POI_GROUPS.flatMap((g) => g.categories), 'ufo']) {
+      const hits = groups.filter((g) => matches(poiGroupFilter(g.id), c));
+      expect(hits.map((g) => g.id), c).toEqual([poiGroupOf(c).id]);
+    }
+  });
+
+  it('kategórie miest z dlaždíc (OSM) majú skupinu podľa významu', () => {
+    expect(poiGroupOf('memorial').id).toBe('heritage');
+    expect(poiGroupOf('ruins').id).toBe('heritage');
+    expect(poiGroupOf('spring').id).toBe('nature');
+    expect(poiGroupOf('hut').id).toBe('other');
   });
 });
 

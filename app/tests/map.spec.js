@@ -48,3 +48,22 @@ test.describe('bez JavaScriptu (pohľad crawlera)', () => {
     expect(html).toContain('"@type":"Mountain"');
   });
 });
+
+// T5-18: vrstvu sa dá vypnúť; voľba je v odkaze aj v prehliadači a platí aj pre statický náhľad.
+test('vrcholy na úvodnej mape sa dajú vypnúť, voľba ostane v odkaze aj po obnovení', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true });
+  });
+  await page.goto('/');
+  const peaks = page.getByLabel('Vrcholy');
+  await expect(peaks).toBeChecked();
+  await peaks.uncheck();
+  await expect(page).toHaveURL(/[?&]skryt=peaks/);
+  await page.getByRole('button', { name: /Zobraziť interaktívnu mapu/ }).click();
+  await expect(page.locator('#map[data-ready="true"]')).toBeAttached({ timeout: 15000 });
+  await expect(page.locator('g[data-layer="peaks"]')).toHaveAttribute('display', 'none');
+  await page.reload();
+  await expect(page.getByLabel('Vrcholy')).not.toBeChecked();
+  await page.getByLabel('Vrcholy').check();
+  await expect(page).not.toHaveURL(/skryt=/);
+});

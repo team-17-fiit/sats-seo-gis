@@ -1,13 +1,11 @@
-'use client';
-// Doplnkový blok z REST API: POI v okolí zastávky. Ak API nie je nastavené alebo nebeží,
-// blok sa jednoducho nezobrazí – stránka ostáva plnohodnotná (static-first).
-// T4-14 (ručná kontrola prístupnosti): názov a kategória v jazyku stránky (predtým vždy slovenský názov
-// a surový kód „castle“ aj na SK stránke), vzdialenosť v miestnom formáte (0,8 km), bez samotného miesta
-// (bolo v zozname s 0.0 km) a miesta s vlastnou stránkou sú odkazy.
+// Blok „V okolí“ (T5-19): miesta v okolí sa vypočítajú pri builde zo snapshotu dlaždíc (nearbyStatic.ts),
+// takže sú priamo v HTML stránky – fungujú na GitHub Pages bez API, offline aj pre vyhľadávače.
+// Predtým sa sťahovali z REST API, ktoré na webe nie je nasadené, a blok sa nezobrazoval.
+// T4-14 (ručná kontrola prístupnosti): názov a kategória v jazyku stránky, vzdialenosť v miestnom formáte,
+// bez samotného miesta a miesta s vlastnou stránkou sú odkazy.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { API_URL, fetchPoisNear, type NearbyPoi } from '@/lib/api';
 import { nearbyItems, type NearbyTexts } from '@/lib/nearby';
+import { nearbyPois } from '@/lib/nearbyStatic';
 
 type Props = {
   lat: number;
@@ -22,18 +20,7 @@ type Props = {
 };
 
 export default function NearbyPois({ lat, lon, title, locale, texts, placeHref, exclude }: Props) {
-  const [pois, setPois] = useState<NearbyPoi[] | null>(null);
-
-  useEffect(() => {
-    if (!API_URL) return;
-    const ctrl = new AbortController();
-    fetchPoisNear(lat, lon, 5000, ctrl.signal)
-      .then(setPois)
-      .catch(() => setPois(null));
-    return () => ctrl.abort();
-  }, [lat, lon]);
-
-  const items = pois ? nearbyItems(pois, { locale, texts, placeHref, exclude }) : [];
+  const items = nearbyItems(nearbyPois(lat, lon, { exclude }), { locale, texts, placeHref, exclude });
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="nearby-heading" className="nearby">
@@ -46,6 +33,11 @@ export default function NearbyPois({ lat, lon, title, locale, texts, placeHref, 
           </li>
         ))}
       </ul>
+      {/* bez .muted: opacity by odkazu znížila kontrast pod 4,5:1 (WCAG 1.4.3, ako .story-source) */}
+      <p className="nearby-source">
+        {texts.source}{' '}
+        <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> (ODbL)
+      </p>
     </section>
   );
 }
