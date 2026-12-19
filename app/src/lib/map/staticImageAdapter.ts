@@ -38,6 +38,8 @@ export class StaticImageAdapter implements MapAdapter {
   private view: { center: LngLat; zoom: number } = { center: [19.7, 48.7], zoom: 6.5 };
   /** vrstvy bodov (každá vo vlastnej <g data-layer>), aby ich setLayerData vedel prekresliť (T5-15) */
   private pointLayers = new Map<string, { spec: PointsLayerSpec; g: SVGGElement }>();
+  /** vypnuté vrstvy (T5-17) – vrstvy dlaždíc statický náhľad nekreslí, takže tie len zapamätá */
+  private hidden = new Set<string>();
 
   async mount(el: HTMLElement, opts: MapOptions): Promise<void> {
     this.view = { center: opts.center, zoom: opts.zoom };
@@ -81,6 +83,7 @@ export class StaticImageAdapter implements MapAdapter {
     }
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('data-layer', spec.id);
+    if (this.hidden.has(spec.id)) g.setAttribute('display', 'none');
     this.svg.appendChild(g);
     this.pointLayers.set(spec.id, { spec, g });
     this.drawPoints(g, spec);
@@ -92,6 +95,15 @@ export class StaticImageAdapter implements MapAdapter {
     layer.spec = { ...layer.spec, data };
     layer.g.replaceChildren();
     this.drawPoints(layer.g, layer.spec);
+  }
+
+  setLayerVisible(id: string, visible: boolean): void {
+    if (visible) this.hidden.delete(id);
+    else this.hidden.add(id);
+    const g = this.pointLayers.get(id)?.g;
+    if (!g) return;
+    if (visible) g.removeAttribute('display');
+    else g.setAttribute('display', 'none');
   }
 
   getView(): { center: LngLat; zoom: number } {

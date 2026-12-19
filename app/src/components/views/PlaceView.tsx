@@ -6,7 +6,7 @@ import CommonsPhoto from '@/components/CommonsPhoto';
 import JsonLd from '@/components/JsonLd';
 import LangSwitch from '@/components/LangSwitch';
 import { LEGEND_GROUPS, poiGroupOf } from '@/lib/map/style';
-import { SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
+import { poiGroupLayerId, SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
 import MapLoader from '@/components/MapLoader';
 import NearbyPois from '@/components/NearbyPois';
 import PlaceTabs from '@/components/PlaceTabs';
@@ -107,7 +107,7 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
     <>
       <section aria-label={t.placeMapAria}>
         <MapLoader
-          texts={mapTexts(locale)}
+          texts={{ ...mapTexts(locale), toggles: t.mapTogglesNearby }}
           label={t.placeMap(name)}
           center={[p.lon, p.lat]}
           zoom={13}
@@ -117,14 +117,16 @@ export default function PlaceView({ locale, poi: p }: { locale: Locale; poi: Poi
             { id: 'poi', kind: 'points', color: poiGroupOf(p.category).color, data: poiToGeoJSON(p, locale) },
           ]}
           // legenda (T3-10): farba bodu = skupina kategórie, rovnaká ako na úvodnej mape a pri trasách;
-          // s dlaždicami aj trasy cez miesto a všetky skupiny miest v okolí
+          // s dlaždicami trasy cez miesto a skupiny miest v okolí ako prepínače (T5-18)
           legend={
             TILES_URL
-              ? [
-                  ...paths.map((x) => ({ label: x.name_sk, color: x.colour })),
-                  ...LEGEND_GROUPS.map((g) => ({ label: t.legendGroups[g.id], color: g.color, kind: 'point' as const })),
-                ]
+              ? paths.map((x) => ({ label: x.name_sk, color: x.colour }))
               : [{ label: t.legendGroups[poiGroupOf(p.category).id], color: poiGroupOf(p.category).color, kind: 'point' as const }]
+          }
+          toggles={
+            TILES_URL
+              ? LEGEND_GROUPS.map((g) => ({ id: poiGroupLayerId('sats', g.id), label: t.legendGroups[g.id], color: g.color, kind: 'point' as const }))
+              : []
           }
         />
       </section>

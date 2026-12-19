@@ -11,7 +11,7 @@ import { alternatesFor, mapTexts, pagePath, PLACE_FORMS, T, type Locale } from '
 import { socialMetadata } from '@/lib/og';
 import type { FeatureCollection, PointFeature } from '@/lib/map';
 import { LEGEND_GROUPS, PEAK_COLOR } from '@/lib/map/style';
-import { surroundingsLayers } from '@/lib/map/surroundings';
+import { poiGroupLayerId, surroundingsLayers } from '@/lib/map/surroundings';
 import { getPaths, trailName } from '@/lib/paths';
 import { getPeaks } from '@/lib/peaks';
 
@@ -69,16 +69,16 @@ export default function HomeView({ locale }: { locale: Locale }) {
               ...surroundingsLayers(TILES_URL),
               { id: 'peaks', kind: 'points', color: PEAK_COLOR, data: peakLayer, cluster: true },
             ]}
-            // legenda (T3-10): vrcholy vždy; trasy (farba čiary), skupiny miest a UNESCO len keď mapa
-            // kreslí trasy a miesta z dlaždíc
+            // legenda (T3-10): trasy (farba čiary) a UNESCO len keď mapa kreslí trasy a miesta z dlaždíc
             legend={[
               ...(TILES_URL ? paths.map((p) => ({ label: trailName(p, locale), color: p.colour })) : []),
-              { label: t.legendPeaks, color: PEAK_COLOR, kind: 'point' as const },
+              ...(TILES_URL ? [{ label: `⋆ ${t.unescoTitle}`, color: '#fff', unesco: true }] : []),
+            ]}
+            // T5-18: vrcholy a skupiny miest sa dajú vypnúť (farba bodu = skupina, ako predtým v legende)
+            toggles={[
+              { id: 'peaks', label: t.legendPeaks, color: PEAK_COLOR, kind: 'point' as const },
               ...(TILES_URL
-                ? [
-                    ...LEGEND_GROUPS.map((g) => ({ label: t.legendGroups[g.id], color: g.color, kind: 'point' as const })),
-                    { label: `⋆ ${t.unescoTitle}`, color: '#fff', unesco: true },
-                  ]
+                ? LEGEND_GROUPS.map((g) => ({ id: poiGroupLayerId('sats', g.id), label: t.legendGroups[g.id], color: g.color, kind: 'point' as const }))
                 : []),
             ]}
           />
