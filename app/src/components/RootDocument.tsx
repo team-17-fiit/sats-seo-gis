@@ -4,6 +4,7 @@
 import type { Metadata, Viewport } from 'next';
 import '@/app/globals.css';
 import JsonLd from '@/components/JsonLd';
+import SavePageOffline from '@/components/SavePageOffline';
 import ThemeToggle from '@/components/ThemeToggle';
 import { OG_LOCALE, T, type Locale } from '@/lib/i18n';
 import { SITE_NAME, SITE_URL, SITE_VERIFICATION, withBasePath } from '@/lib/site';
@@ -56,6 +57,7 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
         />
         {children}
         <ThemeToggle label={t.toggleTheme} />
+        {SW_REGISTER && <SavePageOffline />}
         {SW_REGISTER && <script dangerouslySetInnerHTML={{ __html: SW_REGISTER }} />}
       </body>
     </html>

@@ -84,19 +84,36 @@ self.addEventListener('activate', (event) => {
  */
 async function saveOpenPages() {
   const windows = await self.clients.matchAll({ type: 'window' });
-  await Promise.all(
-    windows.map(async ({ url }) => {
-      if (new URL(url).origin !== self.location.origin) return;
-      const key = pageKey(url);
-      if (await caches.match(key, { cacheName: PAGES_CACHE })) return;
-      try {
-        const response = await fetch(key);
-        if (isSavablePage(response, key)) await savePage(key, response);
-      } catch {
-        // bez siete nevadí – stránka sa uloží pri ďalšej návšteve
-      }
-    }),
-  );
+  await Promise.all(windows.map(({ url }) => savePageIfMissing(url)));
+}
+
+/**
+ * Stránka, na ktorú návštevník prešiel kliknutím na odkaz webu (Next.js ju neotvára ako navigáciu, len
+ * stiahne jej dáta), by sa inak neuložila – po vypnutí siete a obnovení by sa ukázala offline stránka.
+ * Web po každej zmene adresy pošle SW správu { type: 'save-page', url } (komponent SavePageOffline, T5-08).
+ */
+self.addEventListener('message', (event) => {
+  const { data } = event;
+  if (data?.type !== 'save-page' || typeof data.url !== 'string') return;
+  event.waitUntil(savePageIfMissing(data.url));
+});
+
+/** Stiahne a uloží stránku webu, ak ešte nie je uložená (pár kB). Bez siete nič – uloží sa nabudúce. */
+async function savePageIfMissing(href) {
+  let key;
+  try {
+    key = pageKey(href);
+  } catch {
+    return;
+  }
+  if (new URL(key).origin !== self.location.origin || !new URL(key).pathname.startsWith(`${BASE}/`)) return;
+  if (await caches.match(key, { cacheName: PAGES_CACHE })) return;
+  try {
+    const response = await fetch(key);
+    if (isSavablePage(response, key)) await savePage(key, response);
+  } catch {
+    // bez siete nevadí – stránka sa uloží pri ďalšej návšteve
+  }
 }
 
 self.addEventListener('fetch', (event) => {
