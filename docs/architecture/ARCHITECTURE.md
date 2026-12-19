@@ -35,6 +35,8 @@ kraj nemajú. Názvy krajov a kategórií SK/EN sú v `data/seed/regions.json` a
 (`?i=devin,bojnicky-zamok` – slugy miest v poradí), nie do databázy ani cookies. Stránka je statická, adresu číta
 prehliadač a každú zmenu do nej hneď zapíše; odkaz je teda zároveň uložený aj zdieľaný itinerár. Logika:
 `app/src/lib/itinerary.ts`. Canonical aj sitemap majú len čistú adresu bez itinerára.
+Tlačidlo „Otočiť smer“ (T5-24, S5-8) obráti poradie zastávok (`reverseStops`). Čísla zastávok, dĺžka a adresa sa
+odvodzujú z poradia, takže sa prepočítajú samy; to isté platí pre trasu po cestách a čas, keď ich S5-8 doplní.
 
 **Moje miesta na mape (T5-15, S5-6):** na každej mape (úvod, trasa, miesto) si návštevník po kliknutí na
 „Pridať miesto“ pridá vlastný bod kliknutím do mapy alebo tlačidlom „Pridať sem“ (stred mapy, pre klávesnicu),

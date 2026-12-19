@@ -179,3 +179,42 @@ test.describe('prístupnosť vyplneného itinerára', () => {
     });
   }
 });
+
+test('Otočiť smer obráti poradie zastávok, ich čísla aj adresu (T5-24)', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/itinerar/?i=devin,bojnicky-zamok,banska-stiavnica');
+  await ready(page);
+  await expect(stops(page)).toHaveCount(3);
+  const summary = await page.locator('.itinerary-summary').textContent();
+
+  const reverse = page.getByRole('button', { name: 'Otočiť smer' });
+  await reverse.focus();
+  await page.keyboard.press('Enter');
+  await expect(announcer(page)).toHaveText(`Smer je otočený: začiatok ${STIAVNICA}, koniec ${DEVIN}.`);
+  expect(query(page)).toBe('banska-stiavnica,bojnicky-zamok,devin');
+  await expect(stops(page).nth(0)).toContainText(STIAVNICA);
+  await expect(stops(page).nth(1)).toContainText(BOJNICE);
+  await expect(stops(page).nth(2)).toContainText(DEVIN);
+  await expect(page.getByRole('button', { name: `Vyššie: ${STIAVNICA}` })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('button', { name: `Nižšie: ${DEVIN}` })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.itinerary-summary')).toHaveText(summary ?? '');
+  await expect(reverse).toBeFocused();
+
+  await page.reload();
+  await ready(page);
+  await expect(stops(page).first()).toContainText(STIAVNICA);
+
+  await reverse.click();
+  expect(query(page)).toBe('devin,bojnicky-zamok,banska-stiavnica');
+
+  await page.goto('/itinerar/?i=devin');
+  await ready(page);
+  await expect(page.getByRole('button', { name: 'Otočiť smer' })).toHaveCount(0);
+
+  await page.goto('/en/itinerary/?i=devin,bojnicky-zamok');
+  await ready(page, 'Add place');
+  await page.getByRole('button', { name: 'Reverse direction' }).click();
+  await expect(announcer(page)).toContainText('Direction reversed: starts at');
+  expect(query(page)).toBe('bojnicky-zamok,devin');
+  expect(errors).toEqual([]);
+});
