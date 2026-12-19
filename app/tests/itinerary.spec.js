@@ -218,3 +218,62 @@ test('Otočiť smer obráti poradie zastávok, ich čísla aj adresu (T5-24)', a
   expect(query(page)).toBe('bojnicky-zamok,devin');
   expect(errors).toEqual([]);
 });
+
+test('upravená trasa s vlastnými bodmi a profilom sa obnoví z odkazu (T5-25)', async ({ page, context, browser }) => {
+  const errors = collectErrors(page);
+  const pin = '@48.14382:17.10674:Chata%2C%20pod%20lesom';
+  await page.goto(`/itinerar/?i=devin,${pin},bojnicky-zamok&p=bike`);
+  await ready(page);
+  await expect(stops(page)).toHaveCount(3);
+  await expect(stops(page).nth(1)).toContainText('Chata, pod lesom');
+  await expect(stops(page).nth(1)).toContainText('vlastný bod · 48.14382, 17.10674');
+  await expect(page.getByRole('radio', { name: 'Na bicykli' })).toBeChecked();
+
+  await page.getByRole('radio', { name: 'Pešo' }).check();
+  await expect(announcer(page)).toHaveText('Spôsob presunu: Pešo.');
+  await expect(page).toHaveURL((url) => !url.searchParams.has('p'));
+  await page.getByRole('button', { name: 'Nižšie: Devín a sútok Dunaja s Moravou' }).click();
+  expect(query(page)).toBe(`${decodeURIComponent(pin)},devin,bojnicky-zamok`);
+
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Zdieľať' }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toContain(`i=${pin},devin,bojnicky-zamok`);
+  expect(link).not.toContain('p=');
+
+  const other = await browser.newContext();
+  const fresh = await other.newPage();
+  await fresh.goto(link);
+  await expect(fresh.locator('#itinerary-stops > li')).toHaveCount(3);
+  await expect(fresh.locator('#itinerary-stops > li').first()).toContainText('Chata, pod lesom');
+  await expect(fresh.locator('#itinerary-stops > li').nth(1)).toContainText(DEVIN);
+  await expect(fresh.getByRole('radio', { name: 'Pešo' })).toBeChecked();
+  await fresh.getByRole('radio', { name: 'Na bicykli' }).check();
+  await expect(fresh).toHaveURL(/[?&]p=bike$/);
+  await fresh.reload();
+  await expect(fresh.getByRole('radio', { name: 'Na bicykli' })).toBeChecked();
+  await other.close();
+  expect(errors).toEqual([]);
+});
+
+test('vlastné miesto z mapy sa dá pridať do itinerára ako bod (T5-25)', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sats-seo-gis:my-places', JSON.stringify({ v: 1, places: [{ name: 'Vyhliadka nad Váhom', lon: 18.1, lat: 48.7 }] }));
+  });
+  await page.goto('/itinerar/?i=devin');
+  await ready(page);
+  await page.getByLabel('Moje miesto').selectOption({ label: 'Vyhliadka nad Váhom (48.70000, 18.10000)' });
+  await page.getByRole('button', { name: 'Pridať moje miesto' }).click();
+  await expect(announcer(page)).toHaveText('Vyhliadka nad Váhom je v itinerári (2 miesta).');
+  expect(query(page)).toBe('devin,@48.7:18.1:Vyhliadka nad Váhom');
+  await expect(page.getByRole('button', { name: 'Odobrať: Vyhliadka nad Váhom' })).toBeVisible();
+
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
+});
+
+test('bez uložených miest sa výber Moje miesto nezobrazí (T5-25)', async ({ page }) => {
+  await page.goto('/itinerar/');
+  await ready(page);
+  await expect(page.getByLabel('Moje miesto')).toHaveCount(0);
+});

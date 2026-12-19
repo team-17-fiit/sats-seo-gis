@@ -44,6 +44,11 @@ prehliadač a každú zmenu do nej hneď zapíše; odkaz je teda zároveň ulož
 `app/src/lib/itinerary.ts`. Canonical aj sitemap majú len čistú adresu bez itinerára.
 Tlačidlo „Otočiť smer“ (T5-24, S5-8) obráti poradie zastávok (`reverseStops`). Čísla zastávok, dĺžka a adresa sa
 odvodzujú z poradia, takže sa prepočítajú samy; to isté platí pre trasu po cestách a čas, keď ich S5-8 doplní.
+Zdieľanie upravenej trasy (T5-25, S5-8) rozširuje ten istý formát: zastávka v `?i=` je slug miesta alebo vlastný
+bod `@šírka:dĺžka[:názov]` (súradnice na 5 desatinných miest, názov cez `encodeURIComponent`, napr.
+`?i=devin,@48.14382:17.10674:Chata%2C%20pod%20lesom,bojnicky-zamok&p=bike`) a `p=bike` je profil (pešo je predvolené
+a do adresy sa nepíše). Staré odkazy len so slugmi fungujú ďalej. Vlastné body sa do itinerára pridajú z uložených Mojich miest
+(T5-16) alebo prídu v odkaze.
 
 **Moje miesta na mape (T5-15, S5-6):** na každej mape (úvod, trasa, miesto) si návštevník po kliknutí na
 „Pridať miesto“ pridá vlastný bod kliknutím do mapy alebo tlačidlom „Pridať sem“ (stred mapy, pre klávesnicu),
