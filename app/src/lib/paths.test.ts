@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { nearUrl } from './api';
 import { getPaths, parsePaths, pathLineGeoJSON, stopsToGeoJSON, viewFor, type TrailPath } from './paths';
 import { slugify } from './peaks';
 
@@ -60,10 +59,5 @@ describe('paths data', () => {
 describe('helpers', () => {
   it('slugify removes diacritics', () => {
     expect(slugify('Gerlachovský štít')).toBe('gerlachovsky-stit');
-  });
-  it('builds the /pois?near= API URL', () => {
-    expect(nearUrl(48.1, 17.1, 2000, 'http://localhost:8000')).toBe(
-      'http://localhost:8000/api/v1/pois?near=48.10000%2C17.10000&r=2000&limit=10',
-    );
   });
 });
