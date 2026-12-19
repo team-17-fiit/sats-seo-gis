@@ -52,6 +52,14 @@ aktuálnu stránku s parametrom `m` pre každé miesto: `?m=šírka,dĺžka,náz
 Takýto odkaz načíta mapu, pridá miesta k uloženým (rovnaké vynechá, nad 25 nepridá a ohlási), nastaví výrez na
 ne a parameter z adresy odstráni (`history.replaceState`); canonical ostáva bez parametra.
 
+**Zapínanie a vypínanie vrstiev (T5-17, T5-18, S5-7):** pod mapou sú checkboxy – na úvodnej mape vrcholy a skupiny
+miest („Zobraziť na mape“), na stránke trasy a miesta skupiny miest v okolí („Miesta v okolí“). Miesta z dlaždíc sa
+kreslia ako samostatná vrstva pre každú skupinu (`sats-pois-heritage`, `-towns`, `-nature`, `-other`; filter
+`poiGroupFilter` v `lib/map/style.ts`, nezaradená kategória padne do „ostatné“), `MapAdapter.setLayerVisible(id,
+visible)` ich vypína cez `visibility` v MapLibre, v statickom náhľade skryje skupinu bodov SVG. Voľba sa pamätá
+v prehliadači a dá sa poslať v odkaze (`?skryt=peaks,sats-pois-nature`; odkaz má prednosť). Logika:
+`app/src/lib/layerToggle.ts`. Body samotnej stránky (zastávky trasy, bod miesta) sa nevypínajú.
+
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.
 
