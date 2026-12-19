@@ -18,7 +18,7 @@ import {
 } from '@/lib/paths';
 import { nearbyTexts } from '@/lib/pois';
 import { SITE_URL, TILES_URL, withBasePath } from '@/lib/site';
-import { SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
+import { poiGroupLayerId, SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
 
 function description(p: TrailPath, locale: Locale): string {
   const name = trailName(p, locale);
@@ -91,7 +91,7 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
 
         <section aria-label={t.trailMapAria}>
           <MapLoader
-            texts={mapTexts(locale)}
+            texts={{ ...mapTexts(locale), toggles: t.mapTogglesNearby }}
             label={t.trailMap(name)}
             center={view.center}
             zoom={view.zoom}
@@ -106,14 +106,19 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
             // legenda (T3-10): čiara trasy, skupiny zastávok podľa kategórie (len tie, čo na trase sú), UNESCO
             legend={[
               { label: name, color: p.colour },
-              // s dlaždicami sú na mape aj miesta v okolí -> všetky skupiny, inak len skupiny zastávok
-              ...LEGEND_GROUPS.filter((g) => TILES_URL || p.stops.some((s) => poiGroupOf(s.category).id === g.id)).map((g) => ({
+              // skupiny zastávok trasy (farba bodu); miesta v okolí z dlaždíc majú vlastné prepínače nižšie (T5-18)
+              ...LEGEND_GROUPS.filter((g) => p.stops.some((s) => poiGroupOf(s.category).id === g.id)).map((g) => ({
                 label: t.legendGroups[g.id],
                 color: g.color,
                 kind: 'point' as const,
               })),
               ...(p.stops.some((s) => s.unesco) ? [{ label: `⋆ ${t.unescoTitle}`, color: '#fff', unesco: true }] : []),
             ]}
+            toggles={
+              TILES_URL
+                ? LEGEND_GROUPS.map((g) => ({ id: poiGroupLayerId('sats', g.id), label: t.legendGroups[g.id], color: g.color, kind: 'point' as const }))
+                : []
+            }
           />
           <p className="note">{t.trailGeometryNote}</p>
         </section>
