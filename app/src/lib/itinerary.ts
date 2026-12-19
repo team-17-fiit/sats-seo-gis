@@ -5,8 +5,63 @@
 // Slugy miest sú zároveň adresy ich stránok, takže sa nemenia a odkaz platí aj po aktualizácii dát.
 // Čiarka je v query povolená bez kódovania (RFC 3986), odkaz tak ostane čitateľný aj v správe.
 
+import { cleanName, isValidLngLat, roundCoord } from './myPlaces';
+
 /** Názov parametra v adrese. */
 export const ITINERARY_PARAM = 'i';
+export const PROFILE_PARAM = 'p';
+export const PROFILES = ['foot', 'bike'] as const;
+export type Profile = (typeof PROFILES)[number];
+export const DEFAULT_PROFILE: Profile = 'foot';
+export const PIN_PREFIX = '@';
+
+export type Pin = { lat: number; lon: number; name: string };
+
+const PIN = /^@(-?\d{1,3}(?:\.\d+)?):(-?\d{1,3}(?:\.\d+)?)(?::([\s\S]*))?$/;
+
+function decodeToken(token: string): string {
+  try {
+    return decodeURIComponent(token.replace(/\+/g, ' '));
+  } catch {
+    return token;
+  }
+}
+
+export function isPinToken(token: string): boolean {
+  return token.startsWith(PIN_PREFIX);
+}
+
+export function pinToken(pin: Pin): string {
+  const coords = `${PIN_PREFIX}${roundCoord(pin.lat)}:${roundCoord(pin.lon)}`;
+  const name = cleanName(pin.name);
+  return name ? `${coords}:${encodeURIComponent(name)}` : coords;
+}
+
+export function pinFromToken(token: string): Pin | null {
+  return pinFromDecoded(decodeToken(token));
+}
+
+function pinFromDecoded(text: string): Pin | null {
+  const m = PIN.exec(text.trim());
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lon = Number(m[2]);
+  if (!isValidLngLat([lon, lat])) return null;
+  return { lat: roundCoord(lat), lon: roundCoord(lon), name: cleanName(m[3] ?? '') };
+}
+
+function rawParam(search: string, name: string): string | null {
+  for (const part of search.replace(/^\?/, '').split('&')) {
+    const eq = part.indexOf('=');
+    if (decodeToken(eq < 0 ? part : part.slice(0, eq)) === name) return eq < 0 ? '' : part.slice(eq + 1);
+  }
+  return null;
+}
+
+export function parseProfile(search: string): Profile {
+  const value = new URLSearchParams(search).get(PROFILE_PARAM);
+  return (PROFILES as readonly string[]).includes(value ?? '') ? (value as Profile) : DEFAULT_PROFILE;
+}
 /** Najviac zastávok v jednom itinerári – drží odkaz krátky (≈ 25 × 20 znakov). */
 export const MAX_STOPS = 25;
 
@@ -21,12 +76,22 @@ export type ParsedItinerary = {
 
 /** Itinerár z query reťazca (`location.search`). Neznáme a chybné položky vynechá a spočíta. */
 export function parseItinerary(search: string, known: ReadonlySet<string>): ParsedItinerary {
-  const raw = new URLSearchParams(search).get(ITINERARY_PARAM);
+  const raw = rawParam(search, ITINERARY_PARAM);
   if (!raw) return { slugs: [], dropped: 0 };
-  const tokens = raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const tokens = raw
+    .split(',')
+    .flatMap((t) => {
+      const decoded = decodeToken(t).trim();
+      return isPinToken(decoded) ? [decoded] : decoded.split(',');
+    })
+    .map((s) => s.trim())
+    .filter(Boolean);
   const slugs: string[] = [];
-  for (const s of tokens) {
-    if (slugs.length < MAX_STOPS && SLUG.test(s) && known.has(s) && !slugs.includes(s)) slugs.push(s);
+  for (const decoded of tokens) {
+    const pin = isPinToken(decoded) ? pinFromDecoded(decoded) : null;
+    const s = pin ? pinToken(pin) : decoded.toLowerCase();
+    const ok = pin !== null || (SLUG.test(s) && known.has(s));
+    if (slugs.length < MAX_STOPS && ok && !slugs.includes(s)) slugs.push(s);
   }
   return { slugs, dropped: tokens.length - slugs.length };
 }
@@ -35,10 +100,15 @@ export function parseItinerary(search: string, known: ReadonlySet<string>): Pars
  * Query reťazec s itinerárom; ostatné parametre adresy (napr. utm_*) zachová.
  * Prázdny itinerár parameter odstráni, aby sa vrátila čistá kanonická adresa.
  */
-export function itinerarySearch(slugs: readonly string[], currentSearch = ''): string {
+export function itinerarySearch(slugs: readonly string[], currentSearch = '', profile?: Profile): string {
   const rest = new URLSearchParams(currentSearch);
   rest.delete(ITINERARY_PARAM);
-  const parts = [rest.toString(), slugs.length ? `${ITINERARY_PARAM}=${slugs.join(',')}` : ''].filter(Boolean);
+  rest.delete(PROFILE_PARAM);
+  const parts = [
+    rest.toString(),
+    slugs.length ? `${ITINERARY_PARAM}=${slugs.join(',')}` : '',
+    slugs.length && profile && profile !== DEFAULT_PROFILE ? `${PROFILE_PARAM}=${profile}` : '',
+  ].filter(Boolean);
   return parts.length ? `?${parts.join('&')}` : '';
 }
 

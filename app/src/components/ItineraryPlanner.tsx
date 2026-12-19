@@ -9,11 +9,17 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ShareButton from '@/components/ShareButton';
 import type { itineraryTexts, shareTexts } from '@/lib/i18n';
-import { addStops, itinerarySearch, MAX_STOPS, moveStop, parseItinerary, removeStop, reverseStops, straightLineKm } from '@/lib/itinerary';
+import {
+  addStops, DEFAULT_PROFILE, isPinToken, itinerarySearch, MAX_STOPS, moveStop, parseItinerary, parseProfile, pinFromToken, pinToken, PROFILES,
+  removeStop, reverseStops, straightLineKm, type Profile,
+} from '@/lib/itinerary';
+import { formatCoords, loadPlaces, type MyPlace } from '@/lib/myPlaces';
 import { fill, plural } from '@/lib/plural';
 
 export type ItineraryPlace = { slug: string; name: string; category: string; lat: number; lon: number; href: string };
 export type ItineraryTrail = { slug: string; name: string; stops: string[] };
+
+type Stop = { key: string; name: string; category: string; lat: number; lon: number; href?: string; coords?: string };
 
 type Props = {
   locale: string;
@@ -31,13 +37,26 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
   const [ready, setReady] = useState(false);
   const [place, setPlace] = useState('');
   const [trail, setTrail] = useState('');
+  const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
+  const [myPlaces, setMyPlaces] = useState<MyPlace[]>([]);
+  const [myPlace, setMyPlace] = useState('');
   const [status, setStatus] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
   const frame = useRef<number | undefined>(undefined);
 
   const count = (n: number) => plural(locale, n, texts.places);
-  const nameOf = (slug: string) => bySlug.get(slug)?.name ?? slug;
+  const stopOf = (key: string): Stop | null => {
+    if (isPinToken(key)) {
+      const pin = pinFromToken(key);
+      if (!pin) return null;
+      const coords = formatCoords(pin);
+      return { key, name: pin.name || coords, category: texts.pin, lat: pin.lat, lon: pin.lon, coords: pin.name ? coords : undefined };
+    }
+    const p = bySlug.get(key);
+    return p ? { key, name: p.name, category: p.category, lat: p.lat, lon: p.lon, href: p.href } : null;
+  };
+  const nameOf = (key: string) => stopOf(key)?.name ?? key;
 
   /** Ohlásenie čítačke; rovnaký text dvakrát po sebe sa ohlási tiež (najprv sa región vyprázdni). */
   function announce(text: string) {
@@ -50,6 +69,8 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
   useEffect(() => {
     const parsed = parseItinerary(window.location.search, new Set(bySlug.keys()));
     setSlugs(parsed.slugs);
+    setProfile(parseProfile(window.location.search));
+    setMyPlaces(loadPlaces(texts.pinDefault));
     if (parsed.dropped > 0) announce(fill(texts.dropped, { dropped: parsed.dropped }));
     setReady(true);
     return () => window.cancelAnimationFrame(frame.current ?? 0);
@@ -59,7 +80,7 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
   // 2) každá zmena -> adresa (bez nového záznamu v histórii, tlačidlo Späť vedie preč zo stránky)
   useEffect(() => {
     if (!ready) return;
-    const search = itinerarySearch(slugs, window.location.search);
+    const search = itinerarySearch(slugs, window.location.search, profile);
     if (search !== window.location.search) {
       window.history.replaceState(window.history.state, '', window.location.pathname + search + window.location.hash);
     }
@@ -68,7 +89,7 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
       root.current?.querySelector<HTMLElement>(`[data-focus="${focusNext.current}"]`)?.focus();
       focusNext.current = null;
     }
-  }, [slugs, ready]);
+  }, [slugs, profile, ready]);
 
   function add(list: string[], one: boolean, focusIfEmpty: string) {
     if (list.length === 0) {
@@ -114,13 +135,19 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
     announce(fill(texts.reversed, { first: nameOf(next[0]), last: nameOf(next[next.length - 1]) }));
   }
 
+  function changeProfile(next: Profile) {
+    setProfile(next);
+    announce(fill(texts.profileChanged, { profile: texts.profiles[next] }));
+  }
+
   function clear() {
     focusNext.current = 'heading';
     setSlugs([]);
     announce(texts.cleared);
   }
 
-  const stops = slugs.flatMap((s) => bySlug.get(s) ?? []);
+  const stops = slugs.flatMap((s) => stopOf(s) ?? []);
+  const chosenPlace = myPlaces.find((p) => p.id === myPlace);
   const km = straightLineKm(stops);
 
   return (
@@ -156,6 +183,25 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
             {texts.trailButton}
           </button>
         </div>
+        {myPlaces.length > 0 && (
+          <div className="filters-row">
+            <label>
+              {texts.myPlace}
+              <select value={myPlace} onChange={(e) => setMyPlace(e.target.value)} data-focus="my-place-select">
+                <option value="">{texts.choose}</option>
+                {myPlaces.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatCoords(p)})</option>)}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="itinerary-btn"
+              disabled={!ready}
+              onClick={() => add(chosenPlace ? [pinToken(chosenPlace)] : [], true, 'my-place-select')}
+            >
+              {texts.myPlaceButton}
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="itinerary-list" aria-labelledby="itinerary-heading">
@@ -176,18 +222,27 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
                 </button>
               )}
             </div>
+            <fieldset className="itinerary-profile">
+              <legend>{texts.profile}</legend>
+              {PROFILES.map((p) => (
+                <label key={p}>
+                  <input type="radio" name="itinerary-profile" value={p} checked={profile === p} onChange={() => changeProfile(p)} />
+                  {texts.profiles[p]}
+                </label>
+              ))}
+            </fieldset>
             <ol className="itinerary-stops" id="itinerary-stops">
               {stops.map((p, i) => (
-                <li key={p.slug}>
+                <li key={p.key}>
                   <div className="itinerary-row">
                   <span className="itinerary-stop">
-                    <Link prefetch={false} href={p.href}>{p.name}</Link>
-                    <span className="muted"> · {p.category}</span>
+                    {p.href ? <Link prefetch={false} href={p.href}>{p.name}</Link> : p.name}
+                    <span className="muted"> · {p.category}{p.coords ? ` · ${p.coords}` : ''}</span>
                   </span>
                   <span className="itinerary-actions">
-                    <StopButton focus={`${p.slug}:up`} edge={i === 0} onClick={() => move(p.slug, -1)} label={texts.up} name={p.name} />
-                    <StopButton focus={`${p.slug}:down`} edge={i === stops.length - 1} onClick={() => move(p.slug, 1)} label={texts.down} name={p.name} />
-                    <StopButton focus={`${p.slug}:remove`} onClick={() => remove(p.slug)} label={texts.remove} name={p.name} />
+                    <StopButton focus={`${p.key}:up`} edge={i === 0} onClick={() => move(p.key, -1)} label={texts.up} name={p.name} />
+                    <StopButton focus={`${p.key}:down`} edge={i === stops.length - 1} onClick={() => move(p.key, 1)} label={texts.down} name={p.name} />
+                    <StopButton focus={`${p.key}:remove`} onClick={() => remove(p.key)} label={texts.remove} name={p.name} />
                   </span>
                   </div>
                 </li>
