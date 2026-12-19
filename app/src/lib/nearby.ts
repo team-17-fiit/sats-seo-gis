@@ -1,7 +1,19 @@
 // Položky bloku „V okolí“ (NearbyPois) v jazyku stránky – T4-14. Bez Reactu, aby sa dali testovať.
-import type { NearbyPoi } from './api';
+// Dáta počíta pri builde nearbyStatic.ts (T5-19).
 
-export type NearbyTexts = { categories: Record<string, string>; numberLocale: string };
+/** Miesto v okolí (nearbyStatic.ts, T5-19; predtým z API /pois?near=). */
+export type NearbyPoi = {
+  slug: string;
+  name_sk: string;
+  name_en?: string | null;
+  /** 1 = miesto má vlastnú stránku /miesta/<slug>/ */
+  tier?: number;
+  category: string;
+  distance_m: number;
+  licence: string;
+};
+
+export type NearbyTexts = { categories: Record<string, string>; numberLocale: string; /** úvod riadku so zdrojom (ODbL) */ source: string };
 
 export type NearbyOptions = {
   locale: 'sk' | 'en';
