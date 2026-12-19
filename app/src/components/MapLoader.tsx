@@ -6,9 +6,13 @@
 // do mapy (canvas MapLibre sa ovláda šípkami a +/−) a stav sa ohlási čítačke; pri chybe sa fokus vráti na tlačidlo.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FeatureCollection, LayerSpec, LineFeature, LngLat, MapAdapter, MapUiTexts } from '@/lib/map';
+import { hiddenSearch, initialHidden, saveHidden } from '@/lib/layerToggle';
+import { hasSharedPlaces, loadPlaces } from '@/lib/myPlaces';
+import { fill } from '@/lib/plural';
 import type { MyPlacesTexts } from './MyPlaces';
 
-// Moje miesta (T5-15) sa sťahujú až po kliknutí na „Pridať miesto“ – nie sú v úvodnom JS stránky ani v JS mapy
+// Moje miesta (T5-15) sa sťahujú až po kliknutí na „Pridať miesto“, alebo po načítaní mapy, keď sú miesta uložené
+// či v odkaze (T5-16) – nie sú v úvodnom JS stránky ani v JS mapy
 // (rozpočet „MapLibre pridal ≤ 215 kB“ v budgets.spec.js). Dovtedy je v rohu mapy len tlačidlo nižšie.
 const MyPlaces = lazy(() => import('./MyPlaces'));
 
@@ -38,6 +42,11 @@ type Props = {
   texts?: MapTexts;
   /** Položky legendy: farba trasy + názov; `unesco` = značka UNESCO zastávky (⋆). */
   legend?: LegendItem[];
+  /**
+   * Vrstvy, ktoré si návštevník môže zapnúť a vypnúť (T5-18) – checkboxy pod legendou. `id` je id pre
+   * MapAdapter.setLayerVisible (vrstva z `layers` alebo skupina miest z dlaždíc, poiGroupLayerId).
+   */
+  toggles?: LegendItem[];
 };
 
 export type MapTexts = {
@@ -45,6 +54,8 @@ export type MapTexts = {
   loading: string;
   error: string;
   legend: string;
+  /** nadpis prepínačov vrstiev (T5-18) */
+  toggles?: string;
   /** ohlásenie po načítaní interaktívnej mapy / statického náhľadu (T4-14) */
   ready?: string;
   readyStatic?: string;
@@ -54,7 +65,7 @@ export type MapTexts = {
   myPlaces?: MyPlacesTexts;
 };
 /** `kind`: 'line' = trasa (predvolené), 'point' = bod miesta alebo vrcholu; `unesco` = značka UNESCO (⋆). */
-export type LegendItem = { label: string; color: string; unesco?: boolean; kind?: 'line' | 'point' };
+export type LegendItem = { label: string; color: string; unesco?: boolean; kind?: 'line' | 'point'; /** id vrstvy prepínača (T5-18) */ id?: string };
 
 const SK_TEXTS: MapTexts = {
   load: 'Zobraziť interaktívnu mapu',
@@ -63,8 +74,13 @@ const SK_TEXTS: MapTexts = {
   legend: 'Legenda',
 };
 
-export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, label = 'Mapa', texts = SK_TEXTS, legend = [] }: Props) {
+export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, label = 'Mapa', texts = SK_TEXTS, legend = [], toggles = [] }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
+  /** vypnuté vrstvy (T5-18); kým sa nenačíta voľba z odkazu/prehliadača, je všetko zapnuté (rovnako ako HTML z buildu) */
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
+  const toggleIds = toggles.map((it) => it.id ?? it.label).join('|');
   const mapRef = useRef<MapAdapter | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
@@ -72,6 +88,9 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
   const [announce, setAnnounce] = useState('');
   /** Moje miesta: 'off' = len tlačidlo, 'loading' = komponent sa sťahuje, 'on' = komponent je pripojený */
   const [myPlaces, setMyPlaces] = useState<'off' | 'loading' | 'on'>('off');
+  const [savedPlaces, setSavedPlaces] = useState(0);
+  const [fromLink, setFromLink] = useState(false);
+  const [showPlaces, setShowPlaces] = useState(false);
   /** klik do mapy počas sťahovania komponentu MyPlaces – nestratí sa, komponent z neho vytvorí miesto */
   const pendingClick = useRef<LngLat | null>(null);
   const offPendingClick = useRef<(() => void) | null>(null);
@@ -105,6 +124,22 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
     };
   }, []);
 
+  useEffect(() => {
+    if (!toggleIds) return;
+    setHidden(initialHidden(window.location.search, toggleIds.split('|')));
+  }, [toggleIds]);
+
+  function setVisible(id: string, visible: boolean) {
+    const next = new Set(hiddenRef.current);
+    if (visible) next.delete(id);
+    else next.add(id);
+    setHidden(next);
+    saveHidden(next);
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(window.history.state, '', pathname + hiddenSearch(next, search) + hash);
+    mapRef.current?.setLayerVisible(id, visible);
+  }
+
   async function load() {
     if (!boxRef.current || status === 'loading') return;
     hadFocus.current = document.activeElement === buttonRef.current;
@@ -117,6 +152,8 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
       mapRef.current = map;
       setKind(map.kind);
       await map.mount(boxRef.current, { center, zoom, label, ui: texts.ui });
+      // vypnuté vrstvy pred pridaním – mapa ich hneď nakreslí skryté (T5-18)
+      hiddenRef.current.forEach((id) => map.setLayerVisible(id, false));
       resolved.forEach((l) => map.addLayer(l));
       setStatus('ready');
       setAnnounce((map.kind === 'static' ? texts.readyStatic : texts.ready) ?? '');
@@ -129,6 +166,23 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
       setAnnounce(texts.error);
     }
   }
+
+  useEffect(() => {
+    if (!texts.myPlaces) return;
+    setSavedPlaces(loadPlaces(texts.myPlaces.defaultName).length);
+    setFromLink(hasSharedPlaces(window.location.search));
+  }, [texts.myPlaces]);
+
+  useEffect(() => {
+    if (fromLink && status === 'idle') void load();
+  });
+
+  useEffect(() => {
+    if (status !== 'ready' || !texts.myPlaces || myPlaces !== 'off' || (!fromLink && savedPlaces === 0)) return;
+    setShowPlaces(true);
+    setMyPlaces('loading');
+    if (fromLink) boxRef.current?.scrollIntoView({ block: 'center' });
+  }, [status, myPlaces, fromLink, savedPlaces, texts.myPlaces]);
 
   // fokus po načítaní: tlačidlo zmizlo, bez toho by fokus spadol na <body> (WCAG 2.4.3)
   useEffect(() => {
@@ -173,6 +227,9 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
             {text}
           </button>
         )}
+        {showButton && texts.myPlaces && savedPlaces > 0 && (
+          <p className="my-places-saved">{fill(texts.myPlaces.saved, { count: savedPlaces })}</p>
+        )}
         {/* tlačidlo „Pridať miesto“, kým sa komponent MyPlaces nestiahne; ten potom ukáže vlastné na tom istom mieste */}
         {status === 'ready' && texts.myPlaces && myPlaces !== 'on' && (
           <div className="my-places-tools">
@@ -205,6 +262,22 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
           ))}
         </ul>
       )}
+      {/* T5-18: prepínače vrstiev – checkboxy sú v HTML už pri builde, fungujú pred načítaním mapy aj po ňom */}
+      {toggles.length > 0 && (
+        <fieldset className="map-toggles" id="map-toggles">
+          <legend>{texts.toggles ?? texts.legend}</legend>
+          {toggles.map((it) => {
+            const id = it.id ?? it.label;
+            return (
+              <label key={id}>
+                <input type="checkbox" checked={!hidden.has(id)} onChange={(e) => setVisible(id, e.target.checked)} data-layer={id} />
+                <span className="map-legend-point" style={{ background: it.color }} aria-hidden="true" />
+                {it.label}
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
       {/* vlastné miesta (T5-15) pod legendou – legenda patrí k mape, zoznam miest pribudne až po pridaní */}
       {status === 'ready' && texts.myPlaces && myPlaces !== 'off' && mapRef.current && boxRef.current && (
         <Suspense fallback={null}>
@@ -212,7 +285,7 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
             map={mapRef.current}
             box={boxRef.current}
             texts={texts.myPlaces}
-            startAdding
+            startAdding={!showPlaces}
             takePendingClick={takePendingClick}
             onReady={myPlacesReady}
           />

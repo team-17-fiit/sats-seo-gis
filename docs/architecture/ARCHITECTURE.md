@@ -48,7 +48,24 @@ prehliadač a každú zmenu do nej hneď zapíše; odkaz je teda zároveň ulož
 premenuje ho a zmaže. Formulár je na širokej obrazovke bublina na mape, na úzkej a v statickom náhľade panel pod
 mapou. Komponent `MyPlaces` sa načíta až po mape a pracuje len cez `MapAdapter` – na to pribudli `setLayerData`
 (prekreslenie bodov), `getView` (stred a zoom) a `openPopup` (bublina s vlastným obsahom; statický náhľad vráti
-`null`). Logika: `app/src/lib/myPlaces.ts`. Uloženie v prehliadači a zdieľanie odkazom pridá T5-16.
+`null`). Logika: `app/src/lib/myPlaces.ts`.
+
+**Uloženie a zdieľanie vlastných miest (T5-16, S5-6):** miesta sa ukladajú do `localStorage` (kľúč
+`sats-seo-gis:my-places`, JSON `{v: 1, places: [{name, lon, lat}]}`), spoločne pre všetky mapy webu. Každý prístup
+k úložisku je v `try/catch`; keď ho prehliadač nepovolí, miesta fungujú do obnovenia stránky a poznámka pod
+zoznamom ponúkne Zdieľať. Pri uložených miestach ukáže mapa ešte pred načítaním počet miest a po načítaní ich
+zobrazí; mapa sa kvôli nim sama nenačíta (úvodný JS a LCP ostávajú rovnaké). Tlačidlo Zdieľať pošle odkaz na
+aktuálnu stránku s parametrom `m` pre každé miesto: `?m=šírka,dĺžka,názov` (názov cez `encodeURIComponent`).
+Takýto odkaz načíta mapu, pridá miesta k uloženým (rovnaké vynechá, nad 25 nepridá a ohlási), nastaví výrez na
+ne a parameter z adresy odstráni (`history.replaceState`); canonical ostáva bez parametra.
+
+**Zapínanie a vypínanie vrstiev (T5-17, T5-18, S5-7):** pod mapou sú checkboxy – na úvodnej mape vrcholy a skupiny
+miest („Zobraziť na mape“), na stránke trasy a miesta skupiny miest v okolí („Miesta v okolí“). Miesta z dlaždíc sa
+kreslia ako samostatná vrstva pre každú skupinu (`sats-pois-heritage`, `-towns`, `-nature`, `-other`; filter
+`poiGroupFilter` v `lib/map/style.ts`, nezaradená kategória padne do „ostatné“), `MapAdapter.setLayerVisible(id,
+visible)` ich vypína cez `visibility` v MapLibre, v statickom náhľade skryje skupinu bodov SVG. Voľba sa pamätá
+v prehliadači a dá sa poslať v odkaze (`?skryt=peaks,sats-pois-nature`; odkaz má prednosť). Logika:
+`app/src/lib/layerToggle.ts`. Body samotnej stránky (zastávky trasy, bod miesta) sa nevypínajú.
 
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.

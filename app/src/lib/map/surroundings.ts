@@ -1,5 +1,6 @@
 // Okolie na mapách stránok (T4-03): trasy a schválené miesta z vlastných dlaždíc sats.pmtiles (T4-04)
 // pod vrstvami stránky. Bez dlaždíc (lokálny vývoj bez NEXT_PUBLIC_TILES) mapa ostane ako doteraz.
+import type { PoiGroupId } from './style';
 import type { TilesLayerSpec } from './types';
 
 /** Farba čiary trasy z dlaždíc, keď nemá vlastnú `colour`. */
@@ -29,4 +30,9 @@ export function surroundingsLayers(tilesUrl: string | null, opts: SurroundingsOp
       ...(poisMinZoom !== undefined && { poisMinZoom }),
     },
   ];
+}
+
+/** Id vrstvy jednej skupiny miest z dlaždíc pre MapAdapter.setLayerVisible (T5-17), napr. `sats-pois-nature`. */
+export function poiGroupLayerId(tilesId: string, group: PoiGroupId): string {
+  return `${tilesId}-pois-${group}`;
 }

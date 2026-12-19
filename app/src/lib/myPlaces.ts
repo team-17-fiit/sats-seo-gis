@@ -4,7 +4,7 @@
 //   - súradnice sa zaokrúhľujú na 5 desatinných miest (≈ 1 m) – presnejšie klik do mapy aj tak nie je
 //     a odkaz na zdieľanie (T5-16) ostane krátky
 //   - najviac MAX_PLACES miest, aby odkaz s miestami (T5-16) nebol neúmerne dlhý
-// Uloženie v prehliadači a zdieľanie odkazom pridá T5-16 nad týmto istým modelom.
+// Uloženie v prehliadači (localStorage) a zdieľanie odkazom (?m=šírka,dĺžka,názov) je T5-16.
 import type { FeatureCollection, LngLat, PointFeature } from './map/types';
 
 export type MyPlace = { id: string; name: string; lon: number; lat: number };
@@ -105,4 +105,146 @@ export function placesToGeoJSON(places: readonly MyPlace[]): FeatureCollection<P
 /** Súradnice na zobrazenie: „48.14382, 17.10674“ (zemepisná šírka, dĺžka – poradie ako v mapových aplikáciách). */
 export function formatCoords(p: Pick<MyPlace, 'lat' | 'lon'>): string {
   return `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
+}
+
+export const STORAGE_KEY = 'sats-seo-gis:my-places';
+export const SHARE_PARAM = 'm';
+
+export type StoredPlace = Pick<MyPlace, 'name' | 'lon' | 'lat'>;
+export type PlacesStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+export function browserStorage(): PlacesStorage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function serializePlaces(places: readonly MyPlace[]): string {
+  return JSON.stringify({ v: 1, places: places.map(({ name, lon, lat }) => ({ name, lon, lat })) });
+}
+
+export function parseStoredPlaces(raw: string | null | undefined, template: string): MyPlace[] {
+  if (!raw) return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  const items = (data as { v?: unknown; places?: unknown } | null)?.v === 1 ? (data as { places?: unknown }).places : null;
+  if (!Array.isArray(items)) return [];
+  let places: MyPlace[] = [];
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    const { name, lon, lat } = item as Record<string, unknown>;
+    if (typeof lon !== 'number' || typeof lat !== 'number') continue;
+    const r = addPlace(places, [lon, lat], typeof name === 'string' ? name : '', template);
+    if (r.ok) places = r.places;
+  }
+  return places;
+}
+
+export function loadPlaces(template: string, storage: PlacesStorage | null = browserStorage()): MyPlace[] {
+  try {
+    return parseStoredPlaces(storage?.getItem(STORAGE_KEY), template);
+  } catch {
+    return [];
+  }
+}
+
+export function savePlaces(places: readonly MyPlace[], storage: PlacesStorage | null = browserStorage()): boolean {
+  if (!storage) return false;
+  try {
+    if (places.length) storage.setItem(STORAGE_KEY, serializePlaces(places));
+    else storage.removeItem(STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function encodePlace(p: StoredPlace): string {
+  return `${p.lat},${p.lon},${encodeURIComponent(p.name)}`;
+}
+
+export function placesSearch(places: readonly StoredPlace[], currentSearch = ''): string {
+  const rest = new URLSearchParams(currentSearch);
+  rest.delete(SHARE_PARAM);
+  const parts = [rest.toString(), ...places.map((p) => `${SHARE_PARAM}=${encodePlace(p)}`)].filter(Boolean);
+  return parts.length ? `?${parts.join('&')}` : '';
+}
+
+export function placesShareUrl(href: string, places: readonly StoredPlace[]): string {
+  const url = new URL(href);
+  return `${url.origin}${url.pathname}${placesSearch(places, url.search)}`;
+}
+
+export function hasSharedPlaces(search: string): boolean {
+  return new URLSearchParams(search).has(SHARE_PARAM);
+}
+
+export type SharedPlaces = { places: StoredPlace[]; dropped: number };
+
+const SHARED = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*(?:,([\s\S]*))?$/;
+
+export function parseSharedPlaces(search: string): SharedPlaces {
+  const values = new URLSearchParams(search).getAll(SHARE_PARAM);
+  const places: StoredPlace[] = [];
+  for (const value of values) {
+    const m = SHARED.exec(value);
+    if (!m || places.length >= MAX_PLACES) continue;
+    const lat = Number(m[1]);
+    const lon = Number(m[2]);
+    if (!isValidLngLat([lon, lat])) continue;
+    places.push({ lat: roundCoord(lat), lon: roundCoord(lon), name: cleanName(m[3] ?? '') });
+  }
+  return { places, dropped: values.length - places.length };
+}
+
+export type MergeResult = { places: MyPlace[]; added: number; known: number; overLimit: number };
+
+export function mergePlaces(current: readonly MyPlace[], incoming: readonly StoredPlace[], template: string): MergeResult {
+  let places = [...current];
+  let added = 0;
+  let known = 0;
+  let overLimit = 0;
+  for (const p of incoming) {
+    if (places.some((q) => q.lon === p.lon && q.lat === p.lat && (!p.name || q.name === p.name))) {
+      known++;
+      continue;
+    }
+    const r = addPlace(places, [p.lon, p.lat], p.name, template);
+    if (!r.ok) {
+      overLimit++;
+      continue;
+    }
+    places = r.places;
+    added++;
+  }
+  return { places, added, known, overLimit };
+}
+
+const TILE_SIZE = 512;
+const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+const latFromMercatorY = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90;
+
+export function viewForPlaces(
+  places: readonly Pick<StoredPlace, 'lon' | 'lat'>[],
+  width: number,
+  height: number,
+  maxZoom = 14,
+): { center: LngLat; zoom: number } | null {
+  if (!places.length || width <= 0 || height <= 0) return null;
+  const lons = places.map((p) => p.lon);
+  const ys = places.map((p) => mercatorY(p.lat));
+  const [west, east] = [Math.min(...lons), Math.max(...lons)];
+  const [south, north] = [Math.min(...ys), Math.max(...ys)];
+  const fit = (span: number, px: number) => (span > 0 ? Math.log2((px * 0.8) / (TILE_SIZE * span)) : maxZoom);
+  const zoom = Math.max(1, Math.min(maxZoom, fit((east - west) / 360, width), fit((north - south) / (2 * Math.PI), height)));
+  return {
+    center: [roundCoord((west + east) / 2), roundCoord(latFromMercatorY((south + north) / 2))],
+    zoom: Math.floor(zoom * 10) / 10,
+  };
 }

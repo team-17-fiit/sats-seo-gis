@@ -6,6 +6,8 @@ export class FakeMapAdapter implements MapAdapter {
   mounted: MapOptions | null = null;
   view: { center: LngLat; zoom: number } | null = null;
   layers: LayerSpec[] = [];
+  /** vypnuté vrstvy (setLayerVisible, T5-17) */
+  hidden = new Set<string>();
   destroyed = false;
   /** otvorená bublina (openPopup) – null, keď žiadna nie je */
   popup: { lngLat: LngLat; content: HTMLElement; onClose: () => void } | null = null;
@@ -68,6 +70,11 @@ export class FakeMapAdapter implements MapAdapter {
     const popup = this.popup;
     this.popup = null;
     popup?.onClose();
+  }
+
+  setLayerVisible(id: string, visible: boolean): void {
+    if (visible) this.hidden.delete(id);
+    else this.hidden.add(id);
   }
 
   destroy(): void {
