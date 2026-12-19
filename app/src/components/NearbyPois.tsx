@@ -33,7 +33,8 @@ export default function NearbyPois({ lat, lon, title, locale, texts, placeHref, 
           </li>
         ))}
       </ul>
-      <p className="muted">
+      {/* bez .muted: opacity by odkazu znížila kontrast pod 4,5:1 (WCAG 1.4.3, ako .story-source) */}
+      <p className="nearby-source">
         {texts.source}{' '}
         <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> (ODbL)
       </p>

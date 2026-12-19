@@ -49,12 +49,14 @@ async function tabThrough(page) {
       .filter((el) => el.getClientRects().length > 0 || el.classList.contains('skip-link')).length,
   );
   const stops = [];
-  const seen = new Set();
   for (let i = 0; i < expected + 5; i++) {
     await page.keyboard.press('Tab');
     const info = await page.evaluate(() => {
       const el = document.activeElement;
       if (!el || el === document.body) return null;
+      // zacyklenie = fokus na prvku, ktorý už fokus mal (nie rovnaký text – dva odkazy na tú istú stránku sú OK)
+      if (el.__a11yTabSeen) return null;
+      el.__a11yTabSeen = true;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return {
@@ -63,8 +65,7 @@ async function tabThrough(page) {
         visible: r.width > 0 && r.height > 0,
       };
     });
-    if (!info || seen.has(info.key)) break; // fokus odišiel z dokumentu alebo sa zacyklil – prešli sme všetko
-    seen.add(info.key);
+    if (!info) break; // fokus odišiel z dokumentu alebo sa zacyklil – prešli sme všetko
     stops.push(info);
   }
   return { expected, stops };
