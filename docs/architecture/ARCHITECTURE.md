@@ -25,11 +25,18 @@ flowchart LR
 
 **Prečo web nečaká na API:** stránky sa vygenerujú vopred (pri `npm run build`) ako hotové HTML.
 Vyhľadávač ich tak vidí celé a načítajú sa rýchlo – to je hlavná požiadavka zadania (SEO).
-API pridáva len doplnky, napr. „miesta v okolí“ alebo vyhľadávanie miest (T4-16):
+API pridáva len doplnky, napr. vyhľadávanie miest (T4-16):
 `/api/v1/pois?q=cerveny&category=castle&region=SK-BL` (názov aj bez diakritiky, kategória, kraj) a zoznamy pre
 filtre `/api/v1/regions` (kraje) a `/api/v1/categories` (kategórie s počtom miest). Kraj miesta sa určí z hraníc
 krajov Natural Earth; miesto tesne za zjednodušenou hranicou (do 2 km) dostane najbližší kraj, miesta v zahraničí
 kraj nemajú. Názvy krajov a kategórií SK/EN sú v `data/seed/regions.json` a `data/seed/categories.json`.
+
+**Miesta v okolí bez servera (T5-19):** blok „V okolí“ na stránke miesta a trasy sa vypočíta pri `npm run build`
+zo snapshotu dlaždíc `data/snapshot/tiles/pois.geojsonl.gz` (všetky schválené miesta, OSM ODbL + naše zastávky),
+takže je priamo v HTML – funguje na GitHub Pages bez API, offline aj pre vyhľadávače. Do 5 km sa vyberie 8 miest,
+najprv dôležitejšie (tier 1, 2), potom bližšie; zoznam je zoradený podľa vzdialenosti, bez názvov bez písmen
+(„01“) a opakovaní. Pod zoznamom je zdroj © OpenStreetMap contributors (ODbL). Logika: `app/src/lib/nearbyStatic.ts`.
+Predtým sa blok sťahoval z `/api/v1/pois?near=`, API však na webe nie je nasadené, takže sa nezobrazoval.
 
 **Itinerár bez servera (T4-18):** plánovač výletu (`/itinerar/`, `/en/itinerary/`) ukladá itinerár len do adresy
 (`?i=devin,bojnicky-zamok` – slugy miest v poradí), nie do databázy ani cookies. Stránka je statická, adresu číta

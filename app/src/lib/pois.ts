@@ -57,6 +57,22 @@ export const CATEGORY_SK: Record<string, string> = {
   port: 'prístav',
   trailhead: 'východisko trás',
   peak: 'vrchol',
+  ruins: 'zrúcanina',
+  manor: 'kaštieľ',
+  fort: 'pevnosť',
+  memorial: 'pamätník',
+  monument: 'pamiatka',
+  archaeological_site: 'archeologická lokalita',
+  attraction: 'atrakcia',
+  hut: 'chata',
+  shelter: 'prístrešok',
+  camp_site: 'táborisko',
+  picnic_site: 'miesto na piknik',
+  spring: 'prameň',
+  waterfall: 'vodopád',
+  saddle: 'sedlo',
+  drinking_water: 'pitná voda',
+  zoo: 'zoo',
 };
 
 export const CATEGORY_EN: Record<string, string> = {
@@ -77,6 +93,22 @@ export const CATEGORY_EN: Record<string, string> = {
   port: 'port',
   trailhead: 'trailhead',
   peak: 'peak',
+  ruins: 'ruins',
+  manor: 'manor house',
+  fort: 'fortress',
+  memorial: 'memorial',
+  monument: 'monument',
+  archaeological_site: 'archaeological site',
+  attraction: 'attraction',
+  hut: 'mountain hut',
+  shelter: 'shelter',
+  camp_site: 'campsite',
+  picnic_site: 'picnic site',
+  spring: 'spring',
+  waterfall: 'waterfall',
+  saddle: 'mountain pass',
+  drinking_water: 'drinking water',
+  zoo: 'zoo',
 };
 
 export function categorySk(category: string): string {
@@ -324,5 +356,9 @@ export function storyPlainText(paragraphs: string[]): string {
 
 /** Texty bloku „V okolí“ (T4-14): názvy kategórií v jazyku stránky a formát vzdialenosti (klient ich dostane ako props). */
 export function nearbyTexts(locale: Locale) {
-  return { categories: locale === 'en' ? CATEGORY_EN : CATEGORY_SK, numberLocale: locale === 'en' ? 'en-GB' : 'sk-SK' };
+  return {
+    categories: locale === 'en' ? CATEGORY_EN : CATEGORY_SK,
+    numberLocale: locale === 'en' ? 'en-GB' : 'sk-SK',
+    source: locale === 'en' ? 'Source:' : 'Zdroj:',
+  };
 }
