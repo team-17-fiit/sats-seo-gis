@@ -388,6 +388,39 @@ describe('sw.js – stránka, na ktorej sa SW zaregistroval (T4-07)', () => {
   });
 });
 
+describe('sw.js – stránka otvorená kliknutím na odkaz (T5-08)', () => {
+  const message = async (sw, data) => {
+    let done = Promise.resolve();
+    sw.listeners.message({ data, waitUntil: (p) => { done = p; } });
+    await done;
+  };
+
+  it('správa save-page uloží stránku, ktorú ešte nemá (bez query), aj s jej CSS/JS', async () => {
+    const sw = loadSw({
+      network: async (r) =>
+        r.url.endsWith('.js') ? new Response('js') : html('<script src="/_next/static/chunks/p.js"></script>trasa'),
+    });
+    await message(sw, { type: 'save-page', url: `${ORIGIN}/trasy/cesta-marie/?z=1#mapa` });
+    expect(await sw.caches.store.get('sats-pages').get(`${ORIGIN}/trasy/cesta-marie/`).text()).toContain('trasa');
+    expect(sw.caches.store.get('sats-static').has(`${ORIGIN}/_next/static/chunks/p.js`)).toBe(true);
+  });
+
+  it('už uloženú stránku znova nesťahuje; cudzí web a iné správy ignoruje', async () => {
+    const sw = loadSw({ cachesInit: { 'sats-pages': [[`${ORIGIN}/trasy/`, html('uložená')]] } });
+    await message(sw, { type: 'save-page', url: `${ORIGIN}/trasy/` });
+    await message(sw, { type: 'save-page', url: 'https://iny-web.sk/' });
+    await message(sw, { type: 'nieco-ine', url: `${ORIGIN}/miesta/` });
+    await message(sw, null);
+    expect(sw.fetch).not.toHaveBeenCalled();
+  });
+
+  it('bez siete nezlyhá a nič neuloží', async () => {
+    const sw = loadSw({ network: offlineNetwork });
+    await expect(message(sw, { type: 'save-page', url: `${ORIGIN}/miesta/devin/` })).resolves.toBeUndefined();
+    expect(sw.caches.store.get('sats-pages')?.size ?? 0).toBe(0);
+  });
+});
+
 describe('sw.js – dáta JSON /geo/ (T4-07)', () => {
   const GEO = '/geo/trasy/cesta-marie.json';
 
