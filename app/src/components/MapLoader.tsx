@@ -4,8 +4,13 @@
 // Kontrakt pre E2E testy: tlačidlo "Zobraziť interaktívnu mapu", #map canvas, #map[data-ready="true"].
 // Prístupnosť (T4-14): tlačidlo počas načítania ostane fokusovateľné (aria-disabled), po načítaní prejde fokus
 // do mapy (canvas MapLibre sa ovláda šípkami a +/−) a stav sa ohlási čítačke; pri chybe sa fokus vráti na tlačidlo.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FeatureCollection, LayerSpec, LineFeature, LngLat, MapAdapter, MapUiTexts } from '@/lib/map';
+import type { MyPlacesTexts } from './MyPlaces';
+
+// Moje miesta (T5-15) sa sťahujú až po kliknutí na „Pridať miesto“ – nie sú v úvodnom JS stránky ani v JS mapy
+// (rozpočet „MapLibre pridal ≤ 215 kB“ v budgets.spec.js). Dovtedy je v rohu mapy len tlačidlo nižšie.
+const MyPlaces = lazy(() => import('./MyPlaces'));
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -45,6 +50,8 @@ export type MapTexts = {
   readyStatic?: string;
   /** popisy ovládania MapLibre v jazyku stránky (T4-14) */
   ui?: MapUiTexts;
+  /** texty vlastných miest (T5-15); bez nich mapa pridávanie miest neponúka */
+  myPlaces?: MyPlacesTexts;
 };
 /** `kind`: 'line' = trasa (predvolené), 'point' = bod miesta alebo vrcholu; `unesco` = značka UNESCO (⋆). */
 export type LegendItem = { label: string; color: string; unesco?: boolean; kind?: 'line' | 'point' };
@@ -63,6 +70,29 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
   const [status, setStatus] = useState<Status>('idle');
   const [kind, setKind] = useState<string>();
   const [announce, setAnnounce] = useState('');
+  /** Moje miesta: 'off' = len tlačidlo, 'loading' = komponent sa sťahuje, 'on' = komponent je pripojený */
+  const [myPlaces, setMyPlaces] = useState<'off' | 'loading' | 'on'>('off');
+  /** klik do mapy počas sťahovania komponentu MyPlaces – nestratí sa, komponent z neho vytvorí miesto */
+  const pendingClick = useRef<LngLat | null>(null);
+  const offPendingClick = useRef<(() => void) | null>(null);
+
+  function startMyPlaces() {
+    if (myPlaces !== 'off') return;
+    offPendingClick.current = mapRef.current?.onMapClick((lngLat) => { pendingClick.current = lngLat; }) ?? null;
+    setMyPlaces('loading');
+  }
+
+  function myPlacesReady() {
+    offPendingClick.current?.();
+    offPendingClick.current = null;
+    setMyPlaces('on');
+  }
+
+  function takePendingClick(): LngLat | null {
+    const lngLat = pendingClick.current;
+    pendingClick.current = null;
+    return lngLat;
+  }
   const buttonRef = useRef<HTMLButtonElement>(null);
   /** fokus bol na tlačidle mapy – len vtedy ho po načítaní presúvame (nekradneme ho inam) */
   const hadFocus = useRef(false);
@@ -143,6 +173,20 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
             {text}
           </button>
         )}
+        {/* tlačidlo „Pridať miesto“, kým sa komponent MyPlaces nestiahne; ten potom ukáže vlastné na tom istom mieste */}
+        {status === 'ready' && texts.myPlaces && myPlaces !== 'on' && (
+          <div className="my-places-tools">
+            <button
+              type="button"
+              className="map-tool-btn"
+              aria-pressed="false"
+              aria-disabled={myPlaces === 'loading' || undefined}
+              onClick={startMyPlaces}
+            >
+              <span aria-hidden="true">+ </span>{texts.myPlaces.add}
+            </button>
+          </div>
+        )}
       </div>
       {/* stav mapy pre čítačku; aria-live, nie role=status – na stránke už je hlásenie tlačidla Zdieľať */}
       <p className="visually-hidden" aria-live="polite" id="map-status">{announce}</p>
@@ -160,6 +204,19 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
             </li>
           ))}
         </ul>
+      )}
+      {/* vlastné miesta (T5-15) pod legendou – legenda patrí k mape, zoznam miest pribudne až po pridaní */}
+      {status === 'ready' && texts.myPlaces && myPlaces !== 'off' && mapRef.current && boxRef.current && (
+        <Suspense fallback={null}>
+          <MyPlaces
+            map={mapRef.current}
+            box={boxRef.current}
+            texts={texts.myPlaces}
+            startAdding
+            takePendingClick={takePendingClick}
+            onReady={myPlacesReady}
+          />
+        </Suspense>
       )}
     </>
   );

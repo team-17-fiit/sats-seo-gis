@@ -52,8 +52,22 @@ export type TilesLayerSpec = {
   poisMinZoom?: number;
 };
 
+/**
+ * Body. `popup: false` = klik na bod neotvorí bublinu s názvom (vlastné miesta majú vlastnú, T5-15);
+ * `stroke` = farba okraja bodu namiesto bielej (vlastné miesta: biely bod s tmavým okrajom, T5-15).
+ */
+export type PointsLayerSpec = {
+  id: string;
+  kind: 'points';
+  color: string;
+  data: FeatureCollection<PointFeature> | string;
+  cluster?: ClusterSpec;
+  popup?: boolean;
+  stroke?: string;
+};
+
 export type LayerSpec =
-  | { id: string; kind: 'points'; color: string; data: FeatureCollection<PointFeature> | string; cluster?: ClusterSpec }
+  | PointsLayerSpec
   | { id: string; kind: 'line'; color: string; data: FeatureCollection<LineFeature> }
   | TilesLayerSpec;
 
@@ -85,5 +99,15 @@ export interface MapAdapter {
    * Príprava na „pridať vlastné miesto“ a výber štartu trasy. Klik na bod ide len do onPoiClick.
    */
   onMapClick(cb: (lngLat: LngLat) => void): Unsubscribe;
+  /** Nové dáta pre vrstvu bodov pridanú cez addLayer (T5-15: vlastné miesta pribúdajú a miznú). */
+  setLayerData(id: string, data: FeatureCollection<PointFeature>): void;
+  /** Aktuálny stred a zoom (T5-15: „Pridať sem“ pridá miesto do stredu mapy, Premenovať posunie mapu k miestu). */
+  getView(): { center: LngLat; zoom: number };
+  /**
+   * Bublina na mape pri súradniciach s vlastným obsahom (T5-15: formulár vlastného miesta na širokej obrazovke).
+   * `onClose` sa zavolá, keď ju zavrie používateľ (krížik). Vráti funkciu na zatvorenie z kódu – tá `onClose`
+   * nevolá; `null`, keď adaptér bublinu nevie (statický náhľad) – komponent vtedy ukáže formulár pod mapou.
+   */
+  openPopup(lngLat: LngLat, content: HTMLElement, onClose: () => void): Unsubscribe | null;
   destroy(): void;
 }
