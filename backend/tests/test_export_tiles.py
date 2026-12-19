@@ -122,6 +122,34 @@ def test_licence_outside_the_register_never_reaches_the_snapshot(tmp_path):
     assert not (tmp_path / "snapshot").exists()
 
 
+PROFILES = {"foot", "bike", "car_fast", "car_backroads"}
+
+
+@pytest.mark.db
+def test_mart_tiles_has_every_path_segment_once_per_profile(db_url):
+    # T5-13: vrstva paths nesie varianty podľa profilu (atribút profile) s dĺžkou a časom úseku
+    with psycopg.connect(db_url) as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT props->>'profile', count(*), count(DISTINCT feature_id),
+                      bool_and((props->>'length_km')::numeric > 0 AND (props->>'duration_min')::int > 0)
+               FROM marts.mart_tiles WHERE layer = 'paths' GROUP BY 1"""
+        )
+        rows = {profile: rest for profile, *rest in cur.fetchall()}
+        cur.execute("SELECT count(*) FROM canonical.path_segment")
+        segments = cur.fetchone()[0]
+    assert set(rows) == PROFILES
+    assert all(rest == [segments, segments, True] for rest in rows.values())
+
+
+def test_committed_snapshot_has_every_path_segment_once_per_profile(tmp_path):
+    read_snapshot(SNAPSHOT_DIR, tmp_path)
+    lines = (tmp_path / "paths.geojsonl").read_text(encoding="utf-8").splitlines()
+    props = [json.loads(line)["properties"] for line in lines]
+    per_profile = {profile: sum(p["profile"] == profile for p in props) for profile in PROFILES}
+    assert len(set(per_profile.values())) == 1 and sum(per_profile.values()) == len(props)
+    assert all(p["length_km"] > 0 and p["duration_min"] > 0 for p in props)
+
+
 def test_committed_snapshot_matches_its_manifest(tmp_path):
     # snapshot v gite (make tiles-snapshot) je to, z čoho nasadenie robí dlaždice
     manifest = read_snapshot(SNAPSHOT_DIR, tmp_path)

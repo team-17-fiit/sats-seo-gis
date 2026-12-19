@@ -36,3 +36,16 @@ export function surroundingsLayers(tilesUrl: string | null, opts: SurroundingsOp
 export function poiGroupLayerId(tilesId: string, group: PoiGroupId): string {
   return `${tilesId}-pois-${group}`;
 }
+
+/** Profil trasy, ktorého čiaru mapa kreslí z dlaždíc, kým si návštevník nevyberie iný (S5-5). */
+export const DEFAULT_PROFILE = 'foot';
+
+/**
+ * MapLibre filter vrstvy `paths` v dlaždiciach (T5-13): každý úsek trasy je v nich raz za profil
+ * (atribút `profile`: foot, bike, car_fast, car_backroads), mapa kreslí len jeden. Staršie dlaždice
+ * atribút nemajú – tie sa berú ako profil pešo. `paths` = len tieto trasy (TilesLayerSpec.paths).
+ */
+export function tilesPathsFilter(paths?: readonly string[], profile: string = DEFAULT_PROFILE): unknown[] {
+  const ofProfile = ['==', ['coalesce', ['get', 'profile'], DEFAULT_PROFILE], profile];
+  return paths?.length ? ['all', ofProfile, ['in', ['get', 'slug'], ['literal', [...paths]]]] : ofProfile;
+}

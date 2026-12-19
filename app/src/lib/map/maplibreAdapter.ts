@@ -7,7 +7,7 @@ import { BASEMAP_FONT, basemapStylePath, resolveBasemapStyle } from './basemapSt
 import { resolveClusterOptions } from './cluster';
 import { localeFor } from './mapLocale';
 import { pmtilesSource } from './pmtilesSource';
-import { poiGroupLayerId } from './surroundings';
+import { poiGroupLayerId, tilesPathsFilter } from './surroundings';
 import { POI_GROUPS, poiGroupFilter } from './style';
 import {
   UNESCO_COLOR, type FeatureCollection, type LayerSpec, type LngLat, type MapAdapter, type MapOptions, type PointFeature,
@@ -261,10 +261,9 @@ export class MapLibreAdapter implements MapAdapter {
     const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
     const pathsId = `${spec.id}-paths`;
     const drawPaths = spec.paths === undefined || spec.paths.length > 0;
-    // len vybrané trasy (stránka miesta: trasy cez miesto); bez výberu všetky
-    const only = spec.paths?.length
-      ? { filter: ['in', ['get', 'slug'], ['literal', [...spec.paths]]] as maplibregl.ExpressionSpecification }
-      : {};
+    // len vybrané trasy (stránka miesta: trasy cez miesto), bez výberu všetky; z variantov podľa profilu
+    // (T5-13) len jeden – inak by mala každá trasa štyri čiary cez seba
+    const only = { filter: tilesPathsFilter(spec.paths) as maplibregl.FilterSpecification };
     if (drawPaths) {
       map.addLayer({ id: `${pathsId}-casing`, type: 'line', source: spec.id, 'source-layer': 'paths', layout, ...only,
         paint: { 'line-color': '#fff', 'line-width': 6 } });

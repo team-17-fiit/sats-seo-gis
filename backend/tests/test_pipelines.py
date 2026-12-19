@@ -1,9 +1,11 @@
 """Unit testy ETL bez databázy: parsery, quality score, kontrakt seedu."""
 
+import json
+
 import pytest
 
 from pipelines.common import FIXTURES_DIR, in_slovakia_bbox, slugify
-from pipelines.export_static import from_seed, pois_from_seed
+from pipelines.export_static import dump, from_seed, pois_from_seed
 from pipelines.load_geonames import parse as parse_geonames
 from pipelines.load_natural_earth import slovak_features
 from pipelines.load_rurallure import parse_ds1, parse_ds6
@@ -297,3 +299,14 @@ def test_travel_time_follows_profile_speed_without_penalties():
     assert travel_seconds(graph, line) == pytest.approx(km / 110 * 3600)
     graph = build_graph([("primary", [A, ON_MOTORWAY, B])], PROFILES["foot"])  # cena ×2, čas nie
     assert travel_seconds(graph, [A, ON_MOTORWAY, B]) == pytest.approx(km / 4.5 * 3600)
+
+
+def test_export_writes_a_line_on_one_row_and_keeps_the_data():
+    # T5-13: s variantmi podľa profilu má paths.json statisíce bodov; text s hranatými zátvorkami sa nemení
+    data = [
+        {"slug": "a", "note": "pozri [1, 2]", "segments": [[[17.1, 48.1], [17.2, 48.15]], [[17.2, 48.15], [18, 49]]]}
+    ]
+    text = dump(data)
+    assert json.loads(text) == data
+    assert "[17.1,48.1],[17.2,48.15]\n" in text and "[17.2,48.15],[18,49]\n" in text
+    assert '"pozri [1, 2]"' in text

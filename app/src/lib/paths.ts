@@ -17,6 +17,17 @@ export type Stop = {
   lon: number;
 };
 
+/** Profily trasy z pipeline (backend/pipelines/network.py, T5-12, T5-20). */
+export const PROFILES = ['foot', 'bike', 'car_fast', 'car_backroads'] as const;
+export type Profile = (typeof PROFILES)[number];
+
+/** Trasa pre jeden profil: dĺžka, čas a čiary úsekov v rovnakom tvare ako `segments` (T5-13). */
+export type TrailVariant = {
+  length_km: number;
+  duration_min: number;
+  segments: [number, number][][];
+};
+
 export type TrailPath = {
   slug: string;
   name_sk: string;
@@ -33,6 +44,8 @@ export type TrailPath = {
   licence: string;
   /** Geometria úsekov medzi zastávkami z DB (OSM trasa alebo priamka). Bez DB chýba. */
   segments?: [number, number][][];
+  /** Varianty podľa profilu z DB; `variants.foot.segments` = `segments`. Bez DB chýba. */
+  variants?: Record<Profile, TrailVariant>;
 };
 
 export const DIFFICULTY_SK: Record<TrailPath['difficulty'], string> = {

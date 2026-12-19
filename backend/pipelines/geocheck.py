@@ -1,4 +1,5 @@
 """Geodátové kontroly exportu pre web (T2-11): app/public/data/paths.json, pois.json, peaks.geojson.
+Pri trasách aj varianty podľa profilu – pešo, bicykel, auto po diaľnici, auto po okreskách (T5-13).
 
 Dopĺňa SQL kontrakty v data/db/checks.sql (tie bežia nad DB). Tu sa kontroluje to, čo naozaj
 ide na web – bez DB, takže to beží aj v `backend-lint-unit` a pred zápisom v `export_static`.
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .common import APP_DATA_DIR, in_slovakia_bbox
-from .network import distance_m
+from .network import PROFILES, distance_m
 
 GAP_M = 50  # max. medzera medzi koncom úseku a začiatkom ďalšieho / zastávkou
 STOP_TO_LINE_M = 200  # zastávka musí byť takto blízko čiary svojej trasy
@@ -75,6 +76,37 @@ def _line_length_km(line: list[Coord]) -> float:
     return sum(distance_m(_pt(*a[:2]), _pt(*b[:2])) for a, b in zip(line, line[1:], strict=False)) / 1000
 
 
+def check_variants(slug: str, variants: dict, segments: list) -> list[Issue]:
+    """Varianty trasy podľa profilu (T5-13): všetky profily, každý s dĺžkou, časom a čiarou každého úseku."""
+    issues: list[Issue] = []
+    missing = [p for p in PROFILES if p not in variants]
+    if missing:
+        issues.append(Issue("error", "variant_missing_profile", slug, f"chýba {', '.join(missing)} (spusti promote)"))
+    for profile, v in variants.items():
+        where = f"{slug}/{profile}"
+        if profile not in PROFILES:
+            issues.append(Issue("error", "variant_unknown_profile", where, "profil nie je v pipelines.network"))
+        if not (v.get("length_km") or 0) > 0 or not (v.get("duration_min") or 0) > 0:
+            issues.append(
+                Issue(
+                    "error",
+                    "variant_without_length_or_time",
+                    where,
+                    f"length_km={v.get('length_km')}, duration_min={v.get('duration_min')}",
+                )
+            )
+        lines = v.get("segments") or []
+        if len(lines) != len(segments):
+            issues.append(
+                Issue("error", "variant_segment_count", where, f"{len(lines)} úsekov, trasa ich má {len(segments)}")
+            )
+        if any(len(line) < 2 for line in lines) or any(_bad_coord(c) for line in lines for c in line):
+            issues.append(Issue("error", "variant_bad_geometry", where, "úsek s menej ako 2 bodmi alebo mimo SR"))
+    if "foot" in variants and variants["foot"].get("segments") != segments:
+        issues.append(Issue("error", "variant_foot_differs", slug, "čiara profilu pešo nie je čiarou trasy (segments)"))
+    return issues
+
+
 def check_paths(paths: list[dict]) -> list[Issue]:
     issues: list[Issue] = []
     seen: set[str] = set()
@@ -120,6 +152,8 @@ def check_paths(paths: list[dict]) -> list[Issue]:
                 )
         if any(len(line) < 2 for line in segments) or any(_bad_coord(c) for line in segments for c in line):
             continue  # ďalšie merania by nad rozbitou geometriou nedávali zmysel
+        if path.get("variants") is not None:  # export zo seedu (bez DB) varianty nemá
+            issues.extend(check_variants(slug, path["variants"], segments))
 
         for i, (a, b) in enumerate(zip(segments, segments[1:], strict=False), start=1):
             gap = distance_m(_pt(*a[-1][:2]), _pt(*b[0][:2]))

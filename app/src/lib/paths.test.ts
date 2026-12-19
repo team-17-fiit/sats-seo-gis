@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPaths, parsePaths, pathLineGeoJSON, stopsToGeoJSON, viewFor, type TrailPath } from './paths';
+import { getPaths, parsePaths, pathLineGeoJSON, PROFILES, stopsToGeoJSON, viewFor, type TrailPath } from './paths';
 import { slugify } from './peaks';
 
 const sample: TrailPath = {
@@ -17,6 +17,20 @@ describe('paths data', () => {
     const paths = getPaths();
     expect(paths).toHaveLength(7);
     expect(paths.every((p) => p.stops.length > 0)).toBe(true);
+  });
+
+  it('every path exported from the database has a variant for every profile (T5-13)', () => {
+    // export zo seedu (--from-seed, bez DB) úseky ani varianty nemá
+    for (const p of getPaths().filter((x) => x.segments?.length)) {
+      expect(Object.keys(p.variants ?? {}), p.slug).toEqual([...PROFILES]);
+      for (const profile of PROFILES) {
+        const v = p.variants![profile];
+        expect(v.length_km, `${p.slug}/${profile}`).toBeGreaterThan(0);
+        expect(v.duration_min, `${p.slug}/${profile}`).toBeGreaterThan(0);
+        expect(v.segments, `${p.slug}/${profile}`).toHaveLength(p.segments!.length);
+      }
+      expect(p.variants!.foot.segments).toEqual(p.segments);
+    }
   });
 
   it('sorts stops by seq', () => {

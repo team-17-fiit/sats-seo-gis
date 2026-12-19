@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 
 from . import geocheck
@@ -111,7 +112,7 @@ def from_db() -> list[dict]:
     with connect() as conn, conn.cursor() as cur:
         cur.execute(
             """SELECT slug, name_sk, name_en, theme, pilot_code, difficulty, length_km, colour, mark,
-                      summary_sk, summary_en, stops, licence, segments
+                      summary_sk, summary_en, stops, licence, segments, variants
                FROM marts.mart_path_pages ORDER BY slug"""
         )
         cols = [d.name for d in cur.description]
@@ -141,8 +142,20 @@ def pois_from_db() -> list[dict]:
     return rows
 
 
+# skutočný koniec riadka je len medzi prvkami JSON-u, nikdy vnútri textu – text sa tak nezmení
+_POINT = re.compile(r"\[\n\s*(-?\d+(?:\.\d+)?),\n\s*(-?\d+(?:\.\d+)?)\n\s*\]")
+_NEXT_POINT = re.compile(r"\],\n\s*\[(?=-?\d)")
+
+
+def dump(data) -> str:
+    """JSON s odsadením, ale čiara (zoznam bodov [lon, lat]) na jednom riadku: s variantmi podľa profilu
+    (T5-13) má paths.json statisíce bodov – bod na tri riadky by dal 5 MB namiesto 2 MB."""
+    text = json.dumps(data, ensure_ascii=False, indent=1)
+    return _NEXT_POINT.sub("],[", _POINT.sub(r"[\1,\2]", text)) + "\n"
+
+
 def _write(target, data) -> None:
-    target.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    target.write_text(dump(data), encoding="utf-8")
 
 
 def main() -> None:
