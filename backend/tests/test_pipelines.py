@@ -1,11 +1,22 @@
 """Unit testy ETL bez databázy: parsery, quality score, kontrakt seedu."""
 
+import pytest
+
 from pipelines.common import FIXTURES_DIR, in_slovakia_bbox, slugify
 from pipelines.export_static import from_seed, pois_from_seed
 from pipelines.load_geonames import parse as parse_geonames
 from pipelines.load_natural_earth import slovak_features
 from pipelines.load_rurallure import parse_ds1, parse_ds6
-from pipelines.network import SNAP_NEAR_M, distance_m, shortest_path, snap_lengths
+from pipelines.network import (
+    MOTORWAYS,
+    PROFILES,
+    SNAP_NEAR_M,
+    build_graph,
+    distance_m,
+    shortest_path,
+    snap_lengths,
+    travel_seconds,
+)
 from pipelines.quality import WEIGHTS, quality_score, tier_for
 from pipelines.seed_paths import load_seed, validate_seed
 from pipelines.stories import attach_stories, load_stories, validate_stories
@@ -228,3 +239,61 @@ def test_snap_lengths_measure_straight_connectors():
     line = [(17.0, 48.0), (17.0, 48.0018), (17.05, 48.0018), (17.05, 48.0)]
     start, end = snap_lengths(line)
     assert 190 < start < 210 and 190 < end < 210
+
+
+# --- profily ciest: pešo, bicykel, auto po diaľnici, auto po okreskách (T5-12, T5-20) ---
+
+A, B = (17.0, 48.0), (17.2, 48.0)
+ON_MOTORWAY, ON_PRIMARY, ON_SECONDARY, ON_TRACK = (17.1, 48.0), (17.1, 48.01), (17.1, 48.02), (17.1, 48.03)
+# medzi A a B: diaľnica priamo, potom čoraz dlhšie cesta I. triedy, II. triedy a poľná cesta
+WAYS = [
+    ("motorway", [A, ON_MOTORWAY, B]),
+    ("primary", [A, ON_PRIMARY, B]),
+    ("secondary", [A, ON_SECONDARY, B]),
+    ("track", [A, ON_TRACK, B]),
+]
+
+
+def _route(profile, ways=WAYS):
+    graph = build_graph(ways, PROFILES[profile])
+    return graph, shortest_path(graph, A, B)
+
+
+def test_there_are_four_profiles():
+    assert set(PROFILES) == {"foot", "bike", "car_fast", "car_backroads"}
+
+
+def test_car_fast_takes_the_motorway():
+    assert _route("car_fast")[1] == [A, ON_MOTORWAY, B]
+
+
+def test_car_backroads_never_uses_motorway_or_trunk():
+    graph, line = _route("car_backroads")
+    assert line == [A, ON_SECONDARY, B]  # cestu II. triedy má radšej ako kratšiu cestu I. triedy
+    # ani keď je diaľnica či rýchlostná cesta jediná cesta: v grafe profilu vôbec nie je
+    for highway in MOTORWAYS:
+        assert build_graph([(highway, [A, ON_MOTORWAY, B])], PROFILES["car_backroads"]) == {}
+    assert ON_MOTORWAY not in graph
+
+
+def test_car_backroads_uses_primary_when_it_is_much_shorter():
+    detour = [A, (17.1, 48.2), B]  # cesta II. triedy s veľkou obchádzkou
+    assert _route("car_backroads", [("primary", [A, ON_PRIMARY, B]), ("secondary", detour)])[1] == [A, ON_PRIMARY, B]
+
+
+def test_foot_and_bike_stay_off_motorways_and_cars_off_tracks():
+    assert _route("foot")[1] == [A, ON_TRACK, B]  # hlavným cestám sa peší vyhne, po diaľnici nesmie
+    assert _route("bike")[1] == [A, ON_TRACK, B]
+    for profile in ("foot", "bike"):
+        assert ON_MOTORWAY not in _route(profile)[0]
+    for profile in ("car_fast", "car_backroads"):
+        assert ON_TRACK not in _route(profile)[0]
+    assert build_graph([("steps", [A, B])], PROFILES["bike"]) == {}
+
+
+def test_travel_time_follows_profile_speed_without_penalties():
+    km = (distance_m(A, ON_MOTORWAY) + distance_m(ON_MOTORWAY, B)) / 1000
+    graph, line = _route("car_fast")
+    assert travel_seconds(graph, line) == pytest.approx(km / 110 * 3600)
+    graph = build_graph([("primary", [A, ON_MOTORWAY, B])], PROFILES["foot"])  # cena ×2, čas nie
+    assert travel_seconds(graph, [A, ON_MOTORWAY, B]) == pytest.approx(km / 4.5 * 3600)

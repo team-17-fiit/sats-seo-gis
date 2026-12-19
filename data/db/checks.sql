@@ -52,6 +52,18 @@ SELECT count(*) FROM (
 WHERE nxt IS NOT NULL
   AND ST_Distance(ST_EndPoint(geom)::geography, ST_StartPoint(nxt)::geography) > 50;
 
+-- check: path_variant_missing_profile
+-- každý úsek trasy má čiaru, dĺžku a čas pre všetky 4 profily (T5-12, T5-20)
+SELECT count(*) FROM canonical.path_segment s
+WHERE to_regclass('staging.osm_way') IS NOT NULL
+  AND (SELECT count(*) FROM canonical.path_variant v WHERE v.path_id = s.path_id AND v.seq = s.seq) <> 4;
+
+-- check: path_variant_foot_differs_from_segment
+-- čiara profilu pešo je čiarou úseku (web a dlaždice kreslia path_segment)
+SELECT count(*) FROM canonical.path_variant v
+JOIN canonical.path_segment s ON s.path_id = v.path_id AND s.seq = v.seq
+WHERE v.profile = 'foot' AND NOT ST_Equals(v.geom, s.geom);
+
 -- check: path_stop_seq_invalid
 SELECT count(*) FROM (
     SELECT path_id FROM canonical.poi_path WHERE role = 'stop'

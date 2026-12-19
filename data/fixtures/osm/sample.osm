@@ -41,6 +41,9 @@
   <node id="7002" version="1" lat="48.2580" lon="17.2420"/>
   <node id="7003" version="1" lat="48.2760" lon="17.2580"/>
   <node id="7004" version="1" lat="48.2882" lon="17.2692"/>
+  <node id="9001" version="1" lat="48.2690" lon="17.2440"/>
+  <node id="9002" version="1" lat="48.2650" lon="17.2100"/>
+  <node id="9003" version="1" lat="48.2900" lon="17.2400"/>
   <!-- uzavretá cesta: zámok ako plocha -> bod v strede -->
   <way id="3001" version="1">
     <nd ref="2001"/><nd ref="2002"/><nd ref="2003"/><nd ref="2004"/><nd ref="2001"/>
@@ -63,6 +66,15 @@
   <way id="8001" version="1">
     <nd ref="7001"/><nd ref="7002"/><nd ref="7003"/><nd ref="7004"/>
     <tag k="highway" v="track"/>
+  </way>
+  <!-- tie isté zastávky pre profily auta (T5-12, T5-20): diaľnica priamo, cesta II. triedy obchádzkou -->
+  <way id="8002" version="1">
+    <nd ref="7001"/><nd ref="9001"/><nd ref="7004"/>
+    <tag k="highway" v="motorway"/>
+  </way>
+  <way id="8003" version="1">
+    <nd ref="7001"/><nd ref="9002"/><nd ref="9003"/><nd ref="7004"/>
+    <tag k="highway" v="secondary"/>
   </way>
   <!-- turistická trasa ako relácia -->
   <relation id="6001" version="1">

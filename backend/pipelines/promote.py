@@ -8,6 +8,7 @@
 - OSM trasy a rurAllure DS6 -> canonical.route.
 - Čo neprejde, ide do quarantine.rejected_row s dôvodom.
 - OSM trasy -> podtrasy a úseky; úseky našich trás medzi zastávkami dostanú geometriu OSM trasy.
+- Každý úsek našej trasy sa vyráta pre každý profil (pešo, bicykel, auto…) -> canonical.path_variant.
 - Nakoniec prepočíta odbočky poi_path(role='detour') do 2 km od trás.
 """
 
@@ -16,7 +17,7 @@ from __future__ import annotations
 import json
 
 from .common import connect, in_slovakia_bbox, slugify, source_ids
-from .network import SNAP_NEAR_M, route_between, snap_lengths
+from .network import PROFILES, SNAP_NEAR_M, route_between, snap_lengths, straight_seconds
 from .quality import PUBLISH_THRESHOLD, quality_score, tier_for
 
 DEDUP_RADIUS_M = 150
@@ -264,16 +265,19 @@ def build_route_segments(cur) -> int:
 
 def build_path_geometry(cur) -> int:
     """Úseky našich trás (medzi dvoma zastávkami) povedie po sieti ciest a chodníkov z OSM
-    (najkratšia cesta, pipelines.network). Kde sa cesta nenájde, ostane priamka. Naplní aj
-    route_path: aký podiel našej trasy ide po ktorej OSM trase."""
+    (pipelines.network) pre každý profil -> canonical.path_variant s dĺžkou a časom (T5-12, T5-20).
+    Kde sa cesta nenájde, ostane priamka. Čiara profilu pešo je zároveň čiarou úseku (path_segment).
+    Naplní aj route_path: aký podiel našej trasy ide po ktorej OSM trase."""
     cur.execute("SELECT to_regclass('staging.osm_way') IS NOT NULL")
     if not cur.fetchone()[0]:
         return 0  # starý import bez siete ciest -> spusti znova load_osm
     osm_src, osm_lic = source_ids(cur, "osm")
     cur.execute(
         """
-        SELECT ps.id, ST_X(pa.geom), ST_Y(pa.geom), ST_X(pb.geom), ST_Y(pb.geom)
+        SELECT ps.id, ps.path_id, ps.seq, pt.source_id, pt.licence_id,
+               ST_X(pa.geom), ST_Y(pa.geom), ST_X(pb.geom), ST_Y(pb.geom)
         FROM canonical.path_segment ps
+        JOIN canonical.path pt ON pt.id = ps.path_id
         JOIN canonical.poi_path a ON a.path_id = ps.path_id AND a.seq = ps.seq AND a.role = 'stop'
         JOIN canonical.poi_path b ON b.path_id = ps.path_id AND b.seq = ps.seq + 1 AND b.role = 'stop'
         JOIN canonical.poi pa ON pa.id = a.poi_id
@@ -281,21 +285,36 @@ def build_path_geometry(cur) -> int:
         ORDER BY ps.path_id, ps.seq
         """
     )
+    segments = cur.fetchall()
+    cur.execute("DELETE FROM canonical.path_variant")
     n = 0
-    for segment_id, ax, ay, bx, by in cur.fetchall():
-        line = route_between(cur, (ax, ay), (bx, by))
-        if not line:
-            continue
-        far = [round(m) for m in snap_lengths(line) if m > SNAP_NEAR_M]
-        if far:  # zastávka bez cesty v okolí 300 m – v mape bude dlhší rovný kúsok; skontrolovať polohu v OSM
-            print(f"  varovanie: úsek {segment_id} má napojenie na sieť {far} m (> {SNAP_NEAR_M} m)")
-        cur.execute(
-            """UPDATE canonical.path_segment
-               SET geom = ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), surface = 'osm', source_id = %s, licence_id = %s
-               WHERE id = %s""",
-            (json.dumps({"type": "LineString", "coordinates": line}), osm_src, osm_lic, segment_id),
-        )
-        n += 1
+    for segment_id, path_id, seq, path_src, path_lic, ax, ay, bx, by in segments:
+        a, b = (ax, ay), (bx, by)
+        for profile in PROFILES:
+            found = route_between(cur, a, b, profile)
+            line, seconds = found or ([a, b], straight_seconds(a, b, profile))
+            geojson = json.dumps({"type": "LineString", "coordinates": line})
+            # čiara po sieti je z OSM (ODbL); priamka je naša (licencia trasy)
+            surface, src, lic = ("osm", osm_src, osm_lic) if found else ("placeholder", path_src, path_lic)
+            cur.execute(
+                """INSERT INTO canonical.path_variant (path_id, seq, profile, surface, length_m, duration_s, geom,
+                                                      source_id, licence_id)
+                   SELECT %s, %s, %s, %s, round(ST_Length(g::geography)), %s, g, %s, %s
+                   FROM (SELECT ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326) AS g) x""",
+                (path_id, seq, profile, surface, round(seconds), src, lic, geojson),
+            )
+            if profile != "foot" or not found:
+                continue
+            far = [round(m) for m in snap_lengths(line) if m > SNAP_NEAR_M]
+            if far:  # zastávka bez cesty v okolí 300 m – v mape bude dlhší rovný kúsok; skontrolovať polohu v OSM
+                print(f"  varovanie: úsek {segment_id} má napojenie na sieť {far} m (> {SNAP_NEAR_M} m)")
+            cur.execute(
+                """UPDATE canonical.path_segment
+                   SET geom = ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), surface = 'osm', source_id = %s, licence_id = %s
+                   WHERE id = %s""",
+                (geojson, osm_src, osm_lic, segment_id),
+            )
+            n += 1
     cur.execute("DELETE FROM canonical.route_path")
     cur.execute(
         """
