@@ -7,6 +7,9 @@ import {
   MAX_STOPS,
   moveStop,
   parseItinerary,
+  parseProfile,
+  pinFromToken,
+  pinToken,
   removeStop,
   reverseStops,
   straightLineKm,
@@ -134,5 +137,59 @@ describe('dáta webu', () => {
       const href = itineraryHref('/itinerar/', t.stops.map((s) => s.slug));
       expect(parseItinerary(href.slice(href.indexOf('?')), known).dropped, t.slug).toBe(0);
     }
+  });
+});
+
+describe('zdieľanie upravenej trasy: vlastné body a profil (T5-25)', () => {
+  const known = new Set(['devin', 'bojnicky-zamok', 'banska-stiavnica']);
+  const chata = pinToken({ lat: 48.143822, lon: 17.106741, name: 'Chata, pod lesom: 50 % & spol.' });
+
+  it('vlastný bod je @šírka:dĺžka:názov, názov zakódovaný, súradnice na 5 desatinných miest', () => {
+    expect(chata).toBe('@48.14382:17.10674:Chata%2C%20pod%20lesom%3A%2050%20%25%20%26%20spol.');
+    expect(pinToken({ lat: 48.1, lon: 17.2, name: '  ' })).toBe('@48.1:17.2');
+    expect(pinFromToken(chata)).toEqual({ lat: 48.14382, lon: 17.10674, name: 'Chata, pod lesom: 50 % & spol.' });
+    expect(pinFromToken('@48.1:17.2')).toEqual({ lat: 48.1, lon: 17.2, name: '' });
+    expect(pinFromToken('@95:17')).toBeNull();
+    expect(pinFromToken('@abc')).toBeNull();
+  });
+
+  it('odkaz s miestami, vlastnými bodmi a profilom sa prečíta v rovnakom poradí', () => {
+    const slugs = ['devin', chata, 'bojnicky-zamok', '@48.5:19.1'];
+    const search = itinerarySearch(slugs, '', 'bike');
+    expect(search).toBe(`?i=devin,${chata},bojnicky-zamok,@48.5:19.1&p=bike`);
+    expect(parseItinerary(search, known)).toEqual({ slugs, dropped: 0 });
+    expect(parseProfile(search)).toBe('bike');
+  });
+
+  it('prečíta aj odkaz, v ktorom aplikácia zakódovala @ a dvojbodky', () => {
+    const r = parseItinerary('?i=devin,%4048.14382%3A17.10674%3AChata,DEVIN', known);
+    expect(r.slugs).toEqual(['devin', '@48.14382:17.10674:Chata']);
+    expect(r.dropped).toBe(1);
+  });
+
+  it('chybné body, duplicity a neznáme miesta vynechá a spočíta', () => {
+    const r = parseItinerary(`?i=@95:17:Zle,${chata},${chata},@x:y,neznáme,banska-stiavnica`, known);
+    expect(r.slugs).toEqual([chata, 'banska-stiavnica']);
+    expect(r.dropped).toBe(4);
+  });
+
+  it('profil: bez parametra alebo neznámy = pešo; pešo a prázdny itinerár sa do adresy nepíšu', () => {
+    expect(parseProfile('')).toBe('foot');
+    expect(parseProfile('?p=auto')).toBe('foot');
+    expect(parseProfile('?i=devin&p=foot')).toBe('foot');
+    expect(itinerarySearch([], '?i=devin&p=bike&utm=x', 'bike')).toBe('?utm=x');
+    expect(itinerarySearch(['devin'], '?p=bike', 'foot')).toBe('?i=devin');
+    expect(itinerarySearch(['devin'], '', 'bike')).toBe('?i=devin&p=bike');
+    expect(itinerarySearch(['devin'], '?p=bike')).toBe('?i=devin');
+  });
+
+  it('starý odkaz z T4-18 (len slugy) funguje ďalej', () => {
+    expect(parseItinerary('?i=devin,bojnicky-zamok', known)).toEqual({ slugs: ['devin', 'bojnicky-zamok'], dropped: 0 });
+    expect(parseProfile('?i=devin,bojnicky-zamok')).toBe('foot');
+  });
+
+  it('otočenie smeru zachová vlastné body', () => {
+    const slugs = ['devin', chata, 'bojnicky-zamok'];
+    expect(parseItinerary(itinerarySearch(reverseStops(slugs), '', 'bike'), known).slugs).toEqual(['bojnicky-zamok', chata, 'devin']);
   });
 });
