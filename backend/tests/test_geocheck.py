@@ -118,3 +118,51 @@ def test_report_counts_only_errors(capsys):
     issues = [geocheck.Issue("warn", "w", "x", "d"), geocheck.Issue("error", "e", "y", "d")]
     assert geocheck.report(issues) == 1
     assert "1 chýb, 1 varovaní" in capsys.readouterr().out
+
+
+# --- varianty trasy podľa profilu (T5-13) ---
+
+
+def _with_variants(**over):
+    p = _path()
+    p["variants"] = {
+        name: {"length_km": 2.3, "duration_min": 30, "segments": copy.deepcopy(p["segments"])}
+        for name in ("foot", "bike", "car_fast", "car_backroads")
+    }
+    for name, change in over.items():
+        if change is None:
+            del p["variants"][name]
+        else:
+            p["variants"][name].update(change)
+    return p
+
+
+def test_path_with_all_four_variants_has_no_issues():
+    assert geocheck.check_paths([_with_variants()]) == []
+
+
+def test_missing_profile_is_error():
+    assert "variant_missing_profile" in _codes(geocheck.check_paths([_with_variants(car_backroads=None)]), "error")
+    p = _path(variants={})  # DB, v ktorej ešte nebežal promote s profilmi
+    assert "variant_missing_profile" in _codes(geocheck.check_paths([p]), "error")
+
+
+def test_variant_needs_length_time_and_every_segment():
+    p = _with_variants(bike={"duration_min": 0}, car_fast={"segments": [[[17.1, 48.1], [17.1, 48.12]]]})
+    codes = _codes(geocheck.check_paths([p]), "error")
+    assert {"variant_without_length_or_time", "variant_segment_count"} <= codes
+
+
+def test_foot_variant_must_be_the_path_line():
+    p = _with_variants(foot={"segments": [[[17.1, 48.1], [17.1, 48.11]], [[17.1, 48.11], [17.1, 48.12]]]})
+    assert "variant_foot_differs" in _codes(geocheck.check_paths([p]), "error")
+
+
+def test_committed_export_has_variants_for_every_profile():
+    """paths.json na webe: každá trasa má čiaru, dĺžku a čas pre všetky štyri profily."""
+    if not (APP_DATA_DIR / "paths.json").exists():
+        pytest.skip("export app/public/data/paths.json neexistuje")
+    for p in geocheck._load(APP_DATA_DIR / "paths.json"):
+        if "variants" not in p:
+            pytest.skip("export zo seedu (bez DB) varianty nemá")
+        assert set(p["variants"]) == {"foot", "bike", "car_fast", "car_backroads"}, p["slug"]

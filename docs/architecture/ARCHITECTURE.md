@@ -97,6 +97,10 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
 4. **Overenie** – `validate` skontroluje, že je všetko v poriadku. Potom `refresh_marts` obnoví `marts.mart_search`
    (verejné miesta s krajom a textom na vyhľadávanie bez diakritiky), z ktorého číta API.
 5. **Export** – `export_static` zapíše trasy do `app/public/data/paths.json`, odkiaľ ich berie web.
+   Každá trasa má v `variants` pre každý profil (`foot`, `bike`, `car_fast`, `car_backroads`) dĺžku, čas a čiary
+   úsekov; `segments` ostáva čiarou profilu pešo, ktorú web kreslí dnes. V dlaždiciach je každý úsek vo vrstve
+   `paths` raz za profil (atribúty `profile`, `length_km`, `duration_min`); mapa z nich kreslí jeden profil
+   (`tilesPathsFilter`, predvolene pešo).
    `export_tiles` zapíše vrstvy `paths` a `pois` z `marts.mart_tiles` do `data/processed/tiles/*.geojsonl` –
    vstup pre tippecanoe (PMTiles z5–z15); len verejný obsah (všetky schválené miesta), každý prvok so svojou licenciou.
    `make export` (`export_tiles --snapshot`) z nich zapíše aj **snapshot** do `data/snapshot/tiles/` (v gite):
