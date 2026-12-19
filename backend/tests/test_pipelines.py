@@ -1,7 +1,6 @@
 """Unit testy ETL bez databázy: parsery, quality score, kontrakt seedu."""
 
 import json
-
 import pytest
 
 from pipelines.common import FIXTURES_DIR, in_slovakia_bbox, slugify
