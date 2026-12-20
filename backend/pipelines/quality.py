@@ -37,6 +37,12 @@ def quality_score(features: dict[str, object]) -> int:
     return round(100 * total)
 
 
+def is_name(value: str | None) -> bool:
+    """Názov miesta má aspoň jedno písmeno. „01“ alebo „1885“ z OSM sú čísla zastavení a letopočty, nie názvy;
+    miesto s takým menom promote neschváli."""
+    return any(ch.isalpha() for ch in value or "")
+
+
 def tier_for(category: str, has_wikidata: bool, unesco: bool = False) -> int:
     """T1 flagship (UNESCO), T2 notable (s Wikidata), T3 ostatné / služby."""
     if unesco:

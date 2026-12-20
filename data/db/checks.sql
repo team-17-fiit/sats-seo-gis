@@ -15,6 +15,11 @@ SELECT count(*) FROM canonical.poi WHERE NOT ST_IsValid(geom);
 SELECT count(*) FROM canonical.poi
 WHERE NOT ST_Intersects(geom, ST_MakeEnvelope(16.6, 47.6, 22.7, 49.7, 4326));
 
+-- check: poi_approved_name_without_letter
+-- „01“ alebo „1885“ nie sú názvy miest; promote také miesta necháva ako kandidátov (T5-01)
+SELECT count(*) FROM canonical.poi
+WHERE status IN ('approved', 'published') AND name_sk !~ '[[:alpha:]]';
+
 -- check: path_without_stops
 SELECT count(*) FROM canonical.path pa
 WHERE NOT EXISTS (SELECT 1 FROM canonical.poi_path pp WHERE pp.path_id = pa.id);

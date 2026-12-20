@@ -29,6 +29,12 @@
   <node id="1006" version="1" lat="48.9000" lon="19.5000">
     <tag k="tourism" v="viewpoint"/>
   </node>
+  <!-- meno bez písmena: ostane kandidátom, na web nejde (T5-01) -->
+  <node id="1007" version="1" lat="48.6000" lon="18.2000">
+    <tag k="historic" v="memorial"/>
+    <tag k="name" v="1914-1918"/>
+    <tag k="wikidata" v="Q112102216"/>
+  </node>
   <node id="2001" version="1" lat="48.7795" lon="18.5768"/>
   <node id="2002" version="1" lat="48.7795" lon="18.5782"/>
   <node id="2003" version="1" lat="48.7810" lon="18.5782"/>

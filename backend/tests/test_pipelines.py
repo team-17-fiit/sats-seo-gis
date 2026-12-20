@@ -19,7 +19,7 @@ from pipelines.network import (
     snap_lengths,
     travel_seconds,
 )
-from pipelines.quality import WEIGHTS, quality_score, tier_for
+from pipelines.quality import WEIGHTS, is_name, quality_score, tier_for
 from pipelines.seed_paths import load_seed, validate_seed
 from pipelines.stories import attach_stories, load_stories, validate_stories
 from pipelines.validate import parse_checks
@@ -47,6 +47,11 @@ def test_quality_features_follow_section_5_2_2():
     # meno SK+EN, Wikidata, obrázok, otváracie hodiny, opis, licencia (T2-05)
     assert set(WEIGHTS) == {"name_sk", "name_en", "wikidata", "image", "opening_hours", "description", "licence_clear"}
     assert quality_score({"name_sk": "Devín", "image": "x.jpg", "opening_hours": "Tu-Su 10:00-17:00"}) == 30
+
+
+def test_name_without_a_letter_is_not_a_place_name():
+    assert is_name("Devín") and is_name("Kaplnka 3")
+    assert not is_name("01") and not is_name("1914-1918") and not is_name(None)
 
 
 def test_tier_rules():

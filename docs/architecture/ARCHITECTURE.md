@@ -93,7 +93,8 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
 ## Ako sa dáta dostanú do databázy
 
 1. **Načítanie** – skripty v `backend/pipelines/` (`load_osm`, `load_geonames`, `load_rurallure`, `load_sopsr`, `load_pusr`, `seed_paths`) uložia surové dáta.
-2. **Kontrola** – `promote` zahodí duplicity a zlé riadky (bez mena, mimo Slovenska, bez licencie) do karantény
+2. **Kontrola** – `promote` zahodí duplicity a zlé riadky (bez mena, mimo Slovenska, bez licencie) do karantény;
+   miesto s menom bez písmena („01“, „1885“) nechá ako kandidáta, takže sa nezverejní (T5-01),
    a úseky našich trás medzi zastávkami povedie po sieti ciest a chodníkov z OSM (`pipelines/network.py`).
    Každý úsek vyráta pre štyri **profily** – pešo, bicykel, auto po diaľnici, auto po okreskách – a uloží čiaru,
    dĺžku a čas do `canonical.path_variant`. Profil určuje povolené typy ciest (OSM `highway`), rýchlosť a
@@ -101,7 +102,10 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
    Časy sú orientačné: rýchlosť podľa typu cesty, bez prevýšenia a bez jednosmeriek.
 3. **Wikidata** – `load_wikidata` doplní miestam s Wikidata ID opis SK/EN, obrázok, web a príznak UNESCO;
    `load_commons` k obrázkom doplní autora a licenciu z Wikimedia Commons (`canonical.poi_image`).
-4. **Overenie** – `validate` skontroluje, že je všetko v poriadku. Potom `refresh_marts` obnoví `marts.mart_search`
+4. **Overenie** – `validate` skontroluje, že je všetko v poriadku (kontrakty v `data/db/checks.sql`); export pre web
+   kontroluje `geocheck` – geometriu a zdroj s licenciou každého miesta, fotky a príbehovej karty. Zmrazená verzia
+   dát s počtami, kontrolnými súčtami a známymi nedostatkami je opísaná v
+   [docs/planning/dataset-v0.md](../planning/dataset-v0.md) (tag `data-v0`). Potom `refresh_marts` obnoví `marts.mart_search`
    (verejné miesta s krajom a textom na vyhľadávanie bez diakritiky), z ktorého číta API.
 5. **Export** – `export_static` zapíše trasy do `app/public/data/paths.json`, odkiaľ ich berie web.
    Každá trasa má v `variants` pre každý profil (`foot`, `bike`, `car_fast`, `car_backroads`) dĺžku, čas a čiary
