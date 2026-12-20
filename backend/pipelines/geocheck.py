@@ -7,6 +7,8 @@ ide na web – bez DB, takže to beží aj v `backend-lint-unit` a pred zápisom
 
     python -m pipelines.geocheck            # kontrola súborov v app/public/data, exit 1 pri chybe
 
+Graf ciest pre prepočet trasy na webe (T5-21, app/public/data/graph/<profil>.json) kontroluje `check_graph`.
+
 Úroveň `error` zhodí beh, `warn` sa len vypíše (dáta treba skontrolovať, ale nie sú rozbité).
 """
 
@@ -18,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .common import APP_DATA_DIR, in_slovakia_bbox
+from .export_graph import ISLAND_M, decode
 from .network import PROFILES, distance_m
 
 GAP_M = 50  # max. medzera medzi koncom úseku a začiatkom ďalšieho / zastávkou
@@ -25,6 +28,8 @@ STOP_TO_LINE_M = 200  # zastávka musí byť takto blízko čiary svojej trasy
 DUPLICATE_M = 50  # rovnaký názov bližšie ako toto = pravdepodobne duplicitné miesto
 LENGTH_TOLERANCE = 0.25  # dĺžka trasy z geometrie vs. length_km (len varovanie)
 ELEVATION_RANGE = (90, 2660)  # najnižší bod SR ~94 m (Klin nad Bodrogom), najvyšší 2655 m (Gerlach)
+GRAPH_MAX_MB = 5  # jeden profil; web súbor sťahuje, až keď návštevník trasu upraví
+GRAPH_KEYS = {"version", "profile", "licence", "attribution", "origin", "scale", "nodes", "edges"}
 
 Coord = list[float]  # [lon, lat]
 
@@ -268,6 +273,81 @@ def check_export(paths: list[dict], pois: list[dict], peaks: dict | None = None)
     return issues
 
 
+def check_graph(data: dict, profile: str, paths: list[dict] | None = None) -> list[Issue]:
+    """Graf ciest jedného profilu (T5-21). S `paths` aj to, že graf siaha k zastávkam našich trás."""
+    if not isinstance(data, dict) or GRAPH_KEYS - data.keys() or data["profile"] != profile:
+        return [Issue("error", "graph_invalid_header", profile, "chýba pole hlavičky alebo je to graf iného profilu")]
+    if not data["edges"] or len(data["nodes"]) % 2 or len(data["edges"]) % 5:
+        return [Issue("error", "graph_invalid_shape", profile, "prázdny graf alebo neúplný uzol či úsek")]
+    issues: list[Issue] = []
+    nodes, edges = decode(data)
+    outside = sum(not in_slovakia_bbox(lon, lat) for lon, lat in nodes)
+    if outside:
+        issues.append(Issue("error", "graph_node_outside_slovakia", profile, f"{outside} uzlov mimo SR"))
+    # úsek: existujúce uzly, a < b (každý úsek raz), kladná dĺžka, cena nie je menšia ako čas
+    bad = sum(not (0 <= a < b < len(nodes) and m > 0 and 0 <= s <= cost) for a, b, m, s, cost in edges)
+    if bad:
+        return [*issues, Issue("error", "graph_edge_invalid", profile, f"{bad} úsekov")]
+    if len({(a, b) for a, b, *_ in edges}) != len(edges):
+        issues.append(Issue("error", "graph_edge_duplicate", profile, "dva úseky medzi tými istými uzlami"))
+    # dĺžka úseku nemôže byť kratšia ako priamka medzi jeho uzlami (zaokrúhlenie súradníc a metrov ~3 m)
+    short = sum(m + 3 < distance_m(nodes[a], nodes[b]) for a, b, m, *_ in edges)
+    if short:
+        issues.append(Issue("error", "graph_edge_shorter_than_line", profile, f"{short} úsekov"))
+    parent = list(range(len(nodes)))
+
+    def root(n: int) -> int:
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+
+    for a, b, *_ in edges:
+        parent[root(a)] = root(b)
+    length = dict.fromkeys(map(root, range(len(nodes))), 0)
+    for a, _, m, *_ in edges:
+        length[root(a)] += m
+    islands = sum(m < ISLAND_M - len(edges) for m in length.values())  # rezerva na zaokrúhlenie dĺžok na metre
+    if islands:  # z odtrhnutého kúska siete (alebo uzla bez úseku) by sa web nikam nedostal
+        issues.append(Issue("error", "graph_island", profile, f"{islands} častí siete s menej ako {ISLAND_M} m ciest"))
+    if paths:
+        reach = PROFILES[profile].snap_m[-1]  # do tejto vzdialenosti napája zastávku na sieť aj pipeline
+        cells: dict[tuple[int, int], list] = {}
+        for node in nodes:
+            cells.setdefault((int(node[0] * 10), int(node[1] * 10)), []).append(node)
+        for path in paths:
+            off = []
+            for stop in path.get("stops", []):
+                at = _pt(stop["lon"], stop["lat"])
+                x, y = int(at[0] * 10), int(at[1] * 10)
+                near = (n for i in (x - 1, x, x + 1) for j in (y - 1, y, y + 1) for n in cells.get((i, j), ()))
+                if not any(distance_m(at, n) <= reach for n in near):
+                    off.append(stop.get("slug"))
+            # zastávka ďaleko od ciest (vrchol) ostane aj v pipeline spojená priamkou – len varovanie;
+            # trasa, z ktorej graf nedosiahne väčšinu zastávok, v ňom chýba
+            where = f"{profile}/{path.get('slug')}"
+            if len(off) * 2 > len(path.get("stops", [])):
+                issues.append(Issue("error", "graph_path_off_network", where, f"bez uzla do {reach} m: {off}"))
+            elif off:
+                issues.append(Issue("warn", "graph_stop_off_network", where, f"bez uzla do {reach} m: {off}"))
+    return issues
+
+
+def check_graphs(data_dir: Path, paths: list[dict]) -> list[Issue]:
+    """Súbory app/public/data/graph/<profil>.json: každý profil má graf, ten je platný a nie je priveľký."""
+    issues: list[Issue] = []
+    for profile in PROFILES:
+        file = data_dir / "graph" / f"{profile}.json"
+        if not file.exists():
+            issues.append(Issue("error", "graph_missing", profile, f"chýba {file.name}"))
+            continue
+        size_mb = file.stat().st_size / 1e6
+        if size_mb > GRAPH_MAX_MB:
+            issues.append(Issue("error", "graph_too_large", profile, f"{size_mb:.1f} MB > {GRAPH_MAX_MB} MB"))
+        issues += check_graph(_load(file), profile, paths)
+    return issues
+
+
 def report(issues: list[Issue]) -> int:
     """Vypíše nálezy, vráti počet chýb (varovania sa nerátajú)."""
     for issue in issues:
@@ -284,11 +364,13 @@ def _load(path: Path):
 
 def main(data_dir: Path = APP_DATA_DIR) -> None:
     peaks_file = data_dir / "peaks.geojson"
+    paths = _load(data_dir / "paths.json")
     issues = check_export(
-        _load(data_dir / "paths.json"),
+        paths,
         _load(data_dir / "pois.json"),
         _load(peaks_file) if peaks_file.exists() else None,
     )
+    issues += check_graphs(data_dir, paths)
     if report(issues):
         sys.exit(1)
 
