@@ -16,6 +16,7 @@ data/processed/*
 *.pmtiles
 .lighthouseci/
 playwright-report/
+playwright-report-deployed/
 blob-report/
 test-results/
 .lighthouseci-mobile/
