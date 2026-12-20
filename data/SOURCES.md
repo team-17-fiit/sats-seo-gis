@@ -3,19 +3,32 @@
 Surové súbory sa sťahujú do `data/raw/` (mimo git) príkazom `python -m pipelines.fetch` (z priečinka `backend/`).
 `pipelines.fetch` po stiahnutí zapíše SHA256 do `data/raw/CHECKSUMS.txt`; overené súčty sem prepíšte pri dataset freeze.
 Licencie: [docs/planning/data-licence-register.md](../docs/planning/data-licence-register.md).
+Prvý stĺpec je kód zdroja v registri (`canonical.source.code`); v zátvorke kľúč pre `pipelines.fetch`, ak je iný.
+Test `backend/tests/test_licence_register.py` stráži, že každý zdroj z dát webu a z DB je tu aj v registri (T5-01).
 
-| Kľúč | Súbor v `data/raw/` | URL | Veľkosť (cca) |
+| Zdroj | Súbor v `data/raw/` | URL | Veľkosť (cca) |
 |---|---|---|---|
 | `osm` | `slovakia-latest.osm.pbf` | https://download.geofabrik.de/europe/slovakia-latest.osm.pbf | ~350 MB |
-| `ne_admin0` | `ne_10m_admin_0_countries.geojson` | https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson | 24 MB |
-| `ne_admin1` | `ne_10m_admin_1_states_provinces.geojson` | https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson | 40 MB |
+| `naturalearth` (`ne_admin0`) | `ne_10m_admin_0_countries.geojson` | https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson | 13 MB |
+| `naturalearth` (`ne_admin1`) | `ne_10m_admin_1_states_provinces.geojson` | https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson | 40 MB |
 | `geonames` | `SK.zip` | https://download.geonames.org/export/dump/SK.zip | 1 MB |
-| `sopsr_vchu`, `sopsr_mchu` | `sopsr_chranene_uzemia_vchu.geojson`, `sopsr_chranene_uzemia_mchu.geojson` | WFS ŠOP SR https://www.sopsr.sk/geoserver/chranene_objekty/ows (vrstvy `chranene_uzemia_vchu`, `chranene_uzemia_mchu`; vyžaduje popisný User-Agent) | 32 + 1 177 území |
-| `pusr_pr`, `pusr_pz`, `pusr_skd` | `pusr_pamiatkove_rezervacie.geojson`, `pusr_pamiatkove_zony.geojson`, `pusr_svetove_kulturne_dedicstvo.geojson` | PÚSR PAMIS WFS https://gis.pamiatky.sk/project/f11bc94e12c291e6794b04d66ec0613c/ (vrstvy `pamis_pamiatkove_rezervacie`, `pamis_pamiatkove_zony`, `pamis_svetove_kulturne_dedicstvo`) | 28 + 83 + 6 území |
+| `sopsr` (`sopsr_vchu`, `sopsr_mchu`) | `sopsr_chranene_uzemia_vchu.geojson`, `sopsr_chranene_uzemia_mchu.geojson` | WFS ŠOP SR https://www.sopsr.sk/geoserver/chranene_objekty/ows (vrstvy `chranene_uzemia_vchu`, `chranene_uzemia_mchu`; vyžaduje popisný User-Agent) | 32 + 1 177 území |
+| `pusr` (`pusr_pr`, `pusr_pz`, `pusr_skd`) | `pusr_pamiatkove_rezervacie.geojson`, `pusr_pamiatkove_zony.geojson`, `pusr_svetove_kulturne_dedicstvo.geojson` | PÚSR PAMIS WFS https://gis.pamiatky.sk/project/f11bc94e12c291e6794b04d66ec0613c/ (vrstvy `pamis_pamiatkove_rezervacie`, `pamis_pamiatkove_zony`, `pamis_svetove_kulturne_dedicstvo`) | 28 + 83 + 6 území |
 | `wikimedia_commons` | `commons-images.json` | API https://commons.wikimedia.org/w/api.php (imageinfo/extmetadata) – sťahuje `python -m pipelines.load_commons` | podľa počtu obrázkov |
 | `wikidata` | `wikidata-sk-heritage.json` | SPARQL https://query.wikidata.org/sparql – sťahuje `python -m pipelines.load_wikidata` (nie `fetch`) | podľa počtu POI |
 | `rurallure_ds1` | `rurallure_ds1.xlsx` | https://zenodo.org/api/records/7611876/files/DS1%20POI%20info%20sheets%2003-02-2023.xlsx/content | 1,2 MB |
 | `rurallure_ds6` | `rurallure_ds6.zip` (GPX/GeoJSON, rozbaliť do `rurallure_ds6/`) | https://zenodo.org/api/records/7611876/files/DS6.zip/content | 7,1 MB |
+
+Zdroje, ktoré sa do `data/raw/` nesťahujú:
+
+| Zdroj | Kde sú dáta | Poznámka |
+|---|---|---|
+| `team_curated` | `data/seed/paths.json` (7 trás a ich zastávky), `app/public/data/peaks.geojson` (vrcholy) | píše tím ručne, CC BY 4.0 |
+| `wikipedia_sk` | `data/seed/stories.json` | príbehové karty – skrátené úvody článkov sk.wikipedia.org, pri každej karte odkaz na článok, CC BY-SA 4.0 |
+| `protomaps` | súbor `basemap.pmtiles` v GitHub Release `basemap` | podkladová mapa, vyrába workflow Basemap z denného buildu https://build.protomaps.com/ |
+| `basemaps_assets` | `app/public/map/` (mimo git) | písma a ikony podkladovej mapy, pozri nižšie |
+| `openfreemap` | – (načíta prehliadač) | záložná podkladová mapa https://tiles.openfreemap.org/styles/liberty, len lokálny vývoj |
+| `natura2000` | – | zatiaľ sa neimportuje (backlog), v DB je len riadok zdroja |
 
 ## rurAllure DS1/DS6 – overený záznam na Zenodo (T1-17)
 
@@ -56,6 +69,22 @@ Licencie: písma SIL OFL 1.1 (`/map/fonts/OFL.txt`), ikony MIT z `tangrams/icons
 
 ## Overené SHA256 (dataset freeze)
 
+Vstupy, z ktorých vznikol dataset v0 ([docs/planning/dataset-v0.md](../docs/planning/dataset-v0.md), T5-01).
+Dátum je deň stiahnutia; súčty sú z `data/raw/CHECKSUMS.txt`.
+
 | Súbor | SHA256 | Dátum |
 |---|---|---|
-| – | – | – |
+| `slovakia-latest.osm.pbf` | `7042234b3ea611c92ae812b3c4ff46451385020077243aec905eeb9d089702a0` | 2026-11-10 |
+| `ne_10m_admin_0_countries.geojson` | `239eec57ac17f100a11e2536cffc56752c318b50ae765b0918ff7aab4ce8f255` | 2026-11-10 |
+| `ne_10m_admin_1_states_provinces.geojson` | `22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5` | 2026-11-10 |
+| `SK.zip` | `cef7a91c18db8141160fb6d589ef7e6cce8edace456a2d983260094b7cea6ab6` | 2026-11-10 |
+| `sopsr_chranene_uzemia_vchu.geojson` | `045fcaa76a47ef85309b284a046f04026c7369f94d9fecfa0e336c05e6c98f0d` | 2026-11-10 |
+| `sopsr_chranene_uzemia_mchu.geojson` | `a0f5454e73ede345736eecddcf5745b6e429733705de36e44f866f3a702cd075` | 2026-11-10 |
+| `pusr_pamiatkove_rezervacie.geojson` | `bd6ac666c7198df49da0b36d000af34b919e821709bc157c304401a537972556` | 2026-11-10 |
+| `pusr_pamiatkove_zony.geojson` | `c4f2e7e22864ec8f0638c71ab835a907edc39d2f62bb1b2422200681224aa8c5` | 2026-11-10 |
+| `pusr_svetove_kulturne_dedicstvo.geojson` | `a894bd543c1db37646cd8d28664ad06858884e7e824b5b645ba0675e0cd35d70` | 2026-11-10 |
+| `wikidata-sk-heritage.json` | `b116ddc691a6919509c0d806f50173da8b5ee09d97a4185cd158f2edea1398cc` | 2026-11-10 |
+| `commons-images.json` | `b594730f5849a15bbdb5f419af978ccb33b1685410d6ad9e6c03385de24574a2` | 2026-11-21 |
+
+OSM extrakt: Geofabrik `slovakia-latest.osm.pbf`, stav OSM k **2026-11-09 21:22 UTC** (replikačná sekvencia 4964,
+údaj z hlavičky súboru).

@@ -4,6 +4,8 @@
 
 Pravidlo: **každý riadok** v kanonickej DB odkazuje na `source_id` a `licence_id`. Zdroj, ktorý tu nie je,
 sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom kontrakte).
+Úplnosť registra stráži test `backend/tests/test_licence_register.py`: každý zdroj a licencia z dát webu
+(`pois.json`, `paths.json`, snapshot dlaždíc) aj z DB musí mať riadok tu a zdroj aj v `data/SOURCES.md` (T5-01).
 
 ## Licencie
 
@@ -41,6 +43,9 @@ sa nesmie importovať (licenčná brána v `pipelines.promote` a v CI dátovom k
 | Export | Obsah | Licencia | Atribúcia | Kde |
 |---|---|---|---|---|
 | `basemap.pmtiles` | podkladová mapa SR (cesty, budovy, voda, krajinná pokrývka, názvy) z Protomaps basemap | **ODbL-1.0** (OSM), Natural Earth PD | „© OpenStreetMap contributors“ · „Protomaps“ (`basemap.json` vedľa súboru) | GitHub Release `basemap` (nie v gite) → web `/tiles/` (T4-01) |
+| `pois.json` | 38 zastávok našich trás: poloha a názvy (tím), opis, obrázok a UNESCO z Wikidata, autor a licencia obrázka z Commons, otváracie hodiny z OSM, chránené a pamiatkové územie (ŠOP SR, PÚSR), príbehové karty | miesto **CC-BY-4.0** (`team_curated`); opis CC0-1.0; obrázok podľa `image_licence` (CC BY-SA, CC BY, PD); otváracie hodiny ODbL-1.0; územia CC-BY-4.0; karta **CC-BY-SA-4.0** (`story.licence`) | pri údaji na stránke miesta (zdroj a licencia pod poľom, autor a licencia pod fotkou, zdroje pod kartou) | `app/public/data/` (v gite), `export_static` |
+| `paths.json` | 7 trás tímu so zastávkami; čiary úsekov (`segments`, `variants` pre 4 profily) vedené po sieti ciest OSM | trasa a zastávky **CC-BY-4.0** (pole `licence`); čiary úsekov **ODbL-1.0** (odvodené z OSM) | stránka trasy: „Dáta: tím SATS-SEO-GIS (CC-BY-4.0)“, poznámka o čiare z OpenStreetMap a pätička mapy | `app/public/data/` (v gite), `export_static` |
+| `peaks.geojson` | 6 vrcholov (názov, výška, poloha) | **CC-BY-4.0** (`team_curated`) | súbor ani stránka vrcholu zdroj a licenciu zatiaľ neuvádzajú (známy nedostatok datasetu v0) | `app/public/data/` (v gite), ručne |
 | `sats.pmtiles` | vrstvy `paths` (úseky trás po sieti OSM) a `pois` (všetky schválené miesta) z `marts.mart_tiles` | **ODbL-1.0** (odvodené z OSM, share-alike), kurátorské miesta tímu CC-BY-4.0 | „© OpenStreetMap contributors“ · „SATS-SEO-GIS (CC BY 4.0)“ v metadátach dlaždíc → pätička mapy | snapshot `data/snapshot/tiles/` (manifest s licenciami a SHA256), web `/tiles/` (T4-04, T4-05) |
 
 ✓ = licencia overená na Zenodo zázname 2026-11-04 (T1-17): DS1 aj DS6 sú v zázname
@@ -62,3 +67,4 @@ atribúcie sú v [`data/SOURCES.md`](../../data/SOURCES.md). Riadky z DS1/DS6 os
 | 2026-11-04 | `wikidata` importovaná (S2-3); `sopsr` a `pusr` (obe CC-BY-4.0) pridané (T2-08) | Leon Rado |
 | 2026-11-17 | `wikimedia_commons`: autor a licencia každého obrázka POI (T3-12) | Leon Rado |
 | 2026-12-04 | odvodený export `sats.pmtiles` zo snapshotu DB, licenčná brána a atribúcia v dlaždiciach (T4-04, T4-05) | Leon Rado |
+| 2026-12-19 | kontrola pred zmrazením datasetu v0: odvodené exporty `pois.json`, `paths.json`, `peaks.geojson`, test úplnosti registra, doplnený `data/SOURCES.md` (T5-01) | Leon Rado |
