@@ -16,6 +16,7 @@
 // cieľov. Logika bez Reactu a bez fetch – dá sa spustiť aj vo web workeri a testovať v Node.
 
 import type { LngLat } from './map/types';
+import { withBasePath } from './site';
 
 /** Parametre profilu (z grafu, T5-21 – rovnaké ako Profile v network.py). */
 export type RoutingParams = {
@@ -420,4 +421,80 @@ export function routeStops(g: RoutingGraph, stops: readonly LngLat[]): Route {
     durationS: legs.reduce((s, l) => s + l.durationS, 0),
     legs,
   };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Graf z pipeline (T5-21): app/public/data/graph/<profil>.json, zapisuje backend/pipelines/export_graph.py
+
+export const ROUTING_PROFILES = ['foot', 'bike', 'car_fast', 'car_backroads'] as const;
+export type RoutingProfile = (typeof ROUTING_PROFILES)[number];
+
+/**
+ * Parametre profilov – rovnaké ako PROFILES v backend/pipelines/network.py (súbor grafu ich nenesie).
+ * maxKmh = najvyššia povolená rýchlosť profilu (auto po okreskách nesmie na diaľnice ani rýchlostné cesty).
+ */
+export const PROFILE_PARAMS: Record<RoutingProfile, RoutingParams> = {
+  foot: { snapM: [300, 1500], snapPenalty: 20, walkKmh: 4.5, straightKmh: 4.5, maxKmh: 4.5 },
+  bike: { snapM: [300, 1500], snapPenalty: 20, walkKmh: 4.5, straightKmh: 15, maxKmh: 15 },
+  car_fast: { snapM: [300, 1500, 5000], snapPenalty: 20, walkKmh: 4.5, straightKmh: 50, maxKmh: 110 },
+  car_backroads: { snapM: [300, 1500, 5000], snapPenalty: 20, walkKmh: 4.5, straightKmh: 50, maxKmh: 70 },
+};
+
+/** Súbor grafu (verzia 1). Celé čísla zapísané ako rozdiely – popis v export_graph.py. */
+export type GraphFile = {
+  version: number;
+  profile: string;
+  licence: string;
+  attribution: string;
+  origin: [number, number];
+  scale: number;
+  /** [dx0, dy0, dx1, dy1, …] – súradnice uzla sú súčet rozdielov po tento uzol */
+  nodes: number[];
+  /** [da, db, m, s, p, …] – a = predošlé a + da, b = a + db, dĺžka m, čas s, cena s + p */
+  edges: number[];
+};
+
+/** Súbor grafu -> graf na hľadanie (rovnaké čítanie ako export_graph.decode). */
+export function parseGraphFile(file: GraphFile): RoutingGraph {
+  if (file.version !== 1) throw new Error(`nepodporovaná verzia grafu ${file.version}`);
+  if (!(ROUTING_PROFILES as readonly string[]).includes(file.profile)) throw new Error(`neznámy profil ${file.profile}`);
+  const [lon0, lat0] = file.origin;
+  const nodes: LngLat[] = [];
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < file.nodes.length; i += 2) {
+    x += file.nodes[i];
+    y += file.nodes[i + 1];
+    nodes.push([lon0 + x / file.scale, lat0 + y / file.scale]);
+  }
+  const edges: GraphEdgeInput[] = [];
+  let a = 0;
+  for (let i = 0; i < file.edges.length; i += 5) {
+    a += file.edges[i];
+    const timeS = file.edges[i + 3];
+    edges.push({ a, b: a + file.edges[i + 1], lengthM: file.edges[i + 2], timeS, costS: timeS + file.edges[i + 4] });
+  }
+  return createGraph({ profile: file.profile, params: PROFILE_PARAMS[file.profile as RoutingProfile], nodes, edges });
+}
+
+export function graphUrl(profile: RoutingProfile): string {
+  return withBasePath(`/data/graph/${profile}.json`);
+}
+
+const cache = new Map<RoutingProfile, Promise<RoutingGraph>>();
+
+/** Stiahne a pripraví graf profilu z nášho webu (raz za návštevu stránky; zlyhanie sa nepamätá). */
+export function loadGraph(profile: RoutingProfile, fetcher: typeof fetch = fetch): Promise<RoutingGraph> {
+  let pending = cache.get(profile);
+  if (!pending) {
+    pending = fetcher(graphUrl(profile))
+      .then((res) => {
+        if (!res.ok) throw new Error(`graf ${profile}: HTTP ${res.status}`);
+        return res.json() as Promise<GraphFile>;
+      })
+      .then(parseGraphFile);
+    pending.catch(() => cache.delete(profile));
+    cache.set(profile, pending);
+  }
+  return pending;
 }
