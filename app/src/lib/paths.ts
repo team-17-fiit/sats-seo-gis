@@ -112,8 +112,10 @@ export function stopsToGeoJSON(p: TrailPath): FeatureCollection<PointFeature> {
 }
 
 /** Čiara trasy: úseky z DB (podľa OSM), inak spojnica zastávok. */
-export function pathLineGeoJSON(p: TrailPath): FeatureCollection<LineFeature> {
-  const lines = p.segments?.length ? p.segments : [p.stops.map((s): [number, number] => [s.lon, s.lat])];
+export function pathLineGeoJSON(p: TrailPath, profile: Profile = 'foot'): FeatureCollection<LineFeature> {
+  // iný profil ako pešo (T5-14): čiary variantu z T5-13; bez variantu (dáta bez DB) čiara pešo
+  const variant = profile === 'foot' ? undefined : p.variants?.[profile]?.segments;
+  const lines = variant?.length ? variant : p.segments?.length ? p.segments : [p.stops.map((s): [number, number] => [s.lon, s.lat])];
   return {
     type: 'FeatureCollection',
     features: lines.map((coordinates, i) => ({
@@ -122,6 +124,16 @@ export function pathLineGeoJSON(p: TrailPath): FeatureCollection<LineFeature> {
       geometry: { type: 'LineString', coordinates },
     })),
   };
+}
+
+/** Profily, ktoré trasa naozaj má (dáta z DB majú všetky štyri; bez DB žiadny – prepínač sa nezobrazí). */
+export function trailProfiles(p: TrailPath): Profile[] {
+  return PROFILES.filter((profile) => p.variants?.[profile]?.segments?.length);
+}
+
+/** Súbor s čiarou trasy pre profil: pešo bez prípony (ako doteraz), ostatné `<slug>.<profil>.json` (T5-14). */
+export function pathLineFile(slug: string, profile: Profile = 'foot'): string {
+  return profile === 'foot' ? `${slug}.json` : `${slug}.${profile}.json`;
 }
 
 /** Stred a zoom, aby boli vidno všetky zastávky (hrubý odhad bez knižnice). */

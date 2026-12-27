@@ -99,8 +99,11 @@ export interface MapAdapter {
    * Príprava na „pridať vlastné miesto“ a výber štartu trasy. Klik na bod ide len do onPoiClick.
    */
   onMapClick(cb: (lngLat: LngLat) => void): Unsubscribe;
-  /** Nové dáta pre vrstvu bodov pridanú cez addLayer (T5-15: vlastné miesta pribúdajú a miznú). */
-  setLayerData(id: string, data: FeatureCollection<PointFeature>): void;
+  /**
+   * Nové dáta pre vrstvu bodov alebo čiar pridanú cez addLayer (T5-15: vlastné miesta pribúdajú a miznú;
+   * T5-14: čiara trasy pre iný profil – pešo, bicykel, auto).
+   */
+  setLayerData(id: string, data: FeatureCollection<PointFeature> | FeatureCollection<LineFeature>): void;
   /** Aktuálny stred a zoom (T5-15: „Pridať sem“ pridá miesto do stredu mapy, Premenovať posunie mapu k miestu). */
   getView(): { center: LngLat; zoom: number };
   /**

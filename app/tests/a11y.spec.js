@@ -44,10 +44,18 @@ async function expectNoViolations(page, testInfo, label, configure = (b) => b) {
 
 /** Prejde stránku klávesom Tab; pre každú zastávku fokusu vráti, či je prvok viditeľný a má indikátor. */
 async function tabThrough(page) {
-  const expected = await page.evaluate(() =>
-    [...document.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])')]
-      .filter((el) => el.getClientRects().length > 0 || el.classList.contains('skip-link')).length,
-  );
+  const expected = await page.evaluate(() => {
+    const visible = [...document.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => el.getClientRects().length > 0 || el.classList.contains('skip-link'));
+    // skupina prepínačov (radio s rovnakým name) je pre Tab jedna zastávka – medzi možnosťami sa chodí šípkami
+    const groups = new Set();
+    return visible.filter((el) => {
+      if (el.type !== 'radio' || !el.name) return true;
+      if (groups.has(el.name)) return false;
+      groups.add(el.name);
+      return true;
+    }).length;
+  });
   const stops = [];
   for (let i = 0; i < expected + 5; i++) {
     await page.keyboard.press('Tab');

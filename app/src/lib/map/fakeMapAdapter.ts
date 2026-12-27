@@ -1,5 +1,5 @@
 // Falošná implementácia pre unit testy (TestContext z kap. 5.1.4): zaznamenáva volania.
-import type { FeatureCollection, LayerSpec, LngLat, MapAdapter, MapOptions, PointFeature, Unsubscribe } from './types';
+import type { FeatureCollection, LayerSpec, LineFeature, LngLat, MapAdapter, MapOptions, PointFeature, Unsubscribe } from './types';
 
 export class FakeMapAdapter implements MapAdapter {
   readonly kind = 'fake' as const;
@@ -47,10 +47,11 @@ export class FakeMapAdapter implements MapAdapter {
     this.mapHandlers.forEach((cb) => cb(lngLat));
   }
 
-  setLayerData(id: string, data: FeatureCollection<PointFeature>): void {
+  setLayerData(id: string, data: FeatureCollection<PointFeature> | FeatureCollection<LineFeature>): void {
     const i = this.layers.findIndex((l) => l.id === id);
     const layer = this.layers[i];
-    if (layer?.kind === 'points') this.layers[i] = { ...layer, data };
+    if (layer?.kind === 'points') this.layers[i] = { ...layer, data: data as FeatureCollection<PointFeature> };
+    if (layer?.kind === 'line') this.layers[i] = { ...layer, data: data as FeatureCollection<LineFeature> };
   }
 
   getView(): { center: LngLat; zoom: number } {

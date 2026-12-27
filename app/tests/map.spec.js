@@ -67,3 +67,26 @@ test('vrcholy na úvodnej mape sa dajú vypnúť, voľba ostane v odkaze aj po o
   await page.getByLabel('Vrcholy').check();
   await expect(page).not.toHaveURL(/skryt=/);
 });
+
+// T5-14: profil trasy – z odkazu, prepnutie zmení dĺžku, čas, adresu a stiahne čiaru zvoleného profilu.
+test('prepínač profilu na stránke trasy: odkaz ?p=, dĺžka a čas, čiara profilu', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true });
+  });
+  const lines = [];
+  page.on('request', (r) => { if (r.url().includes('/geo/trasy/')) lines.push(r.url().split('/').pop()); });
+  await page.goto('/trasy/hlavna-os/?p=bike');
+  await expect(page.getByLabel('Na bicykli')).toBeChecked();
+  const facts = page.locator('#map-profile-facts');
+  await expect(facts).toContainText('Dĺžka');
+  const bikeFacts = await facts.innerText();
+  await page.getByRole('button', { name: /Zobraziť interaktívnu mapu/ }).click();
+  await expect(page.locator('#map[data-ready="true"]')).toBeAttached({ timeout: 15000 });
+  expect(lines).toEqual(['hlavna-os.bike.json']);
+  await page.getByLabel('Autom po diaľnici').check();
+  await expect(page).toHaveURL(/[?&]p=car_fast/);
+  await expect(facts).not.toHaveText(bikeFacts);
+  await expect.poll(() => lines).toContain('hlavna-os.car_fast.json');
+  await page.getByLabel('Pešo').check();
+  await expect(page).not.toHaveURL(/[?&]p=/);
+});
