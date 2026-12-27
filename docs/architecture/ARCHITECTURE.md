@@ -74,6 +74,15 @@ visible)` ich vypína cez `visibility` v MapLibre, v statickom náhľade skryje 
 v prehliadači a dá sa poslať v odkaze (`?skryt=peaks,sats-pois-nature`; odkaz má prednosť). Logika:
 `app/src/lib/layerToggle.ts`. Body samotnej stránky (zastávky trasy, bod miesta) sa nevypínajú.
 
+**Trasa počítaná v prehliadači (T5-22):** `app/src/lib/routing.ts` stiahne graf ciest zvoleného profilu
+z nášho webu (`/data/graph/<profil>.json`, T5-21), zastávky napojí na najbližší bod úseku a spojí ich v poradí
+algoritmom A* (Dijkstra s odhadom vzdialenosť / najvyššia rýchlosť profilu). Pravidlá napojenia a parametre
+profilov sú tie isté ako v `backend/pipelines/network.py`, takže trasa na webe zodpovedá variantom trás
+z pipeline (test nad skutočnými grafmi: pešo −2 až +7 %, autom do −2,2 %, okrem známych medzier grafu). Vráti čiaru, dĺžku a čas po častiach aj spolu;
+keď cesta v grafe nie je, ostane priamka. Príprava grafu trvá 0,1–0,2 s a aj trasa cez celé Slovensko
+do 0,13 s (Node, desktop), preto beží v hlavnom vlákne. Modul nemá DOM ani fetch v logike, takže sa dá
+presunúť do web workera, ak by to na slabších mobiloch bolo treba.
+
 **Prečo to beží aj bez databázy:** API vie čítať dáta zo súboru `data/seed/paths.json`
 (`REPOSITORY=file`). Na bežný vývoj teda databázu nepotrebuješ.
 
