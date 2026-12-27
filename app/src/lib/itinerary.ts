@@ -133,6 +133,16 @@ export function addStops(current: readonly string[], add: readonly string[]): Ad
   return { slugs, added };
 }
 
+/**
+ * Vloží zastávku na pozíciu `index` (0 = na začiatok, `current.length` = na koniec) – T5-23: pin z mapy
+ * „za 4. zastávku“ = index 4. Zastávku, ktorá v itinerári už je, ani nad limit nepridá (`added: false`).
+ */
+export function insertStop(current: readonly string[], token: string, index: number): { slugs: string[]; added: boolean } {
+  if (current.includes(token) || current.length >= MAX_STOPS) return { slugs: [...current], added: false };
+  const at = Math.max(0, Math.min(current.length, Math.trunc(index)));
+  return { slugs: [...current.slice(0, at), token, ...current.slice(at)], added: true };
+}
+
 export function removeStop(current: readonly string[], slug: string): string[] {
   return current.filter((s) => s !== slug);
 }

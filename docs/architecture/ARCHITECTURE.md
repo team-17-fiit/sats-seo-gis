@@ -66,6 +66,13 @@ aktuálnu stránku s parametrom `m` pre každé miesto: `?m=šírka,dĺžka,náz
 Takýto odkaz načíta mapu, pridá miesta k uloženým (rovnaké vynechá, nad 25 nepridá a ohlási), nastaví výrez na
 ne a parameter z adresy odstráni (`history.replaceState`); canonical ostáva bez parametra.
 
+**Mapa plánovača a zastávky pinom (T5-23, S5-8):** plánovač výletu má mapu (načíta sa po kliknutí ako ostatné).
+Klik do mapy vytvorí pin, pod mapou sa vyberie názov a „za ktorú zastávku“ ho zaradiť (`insertStop` v
+`lib/itinerary.ts`; v odkaze ako `@lat:lon:názov`, T5-16). Zastávky sa ďalej presúvajú a odoberajú v zozname. Po
+každej zmene zastávok alebo profilu sa trasa prepočíta po cestách v prehliadači (`loadGraph` + `routeStops`
+z `lib/routing.ts`, graf profilu z T5-21) a nakreslí cez `MapAdapter.setLayerData`; pod zastávkami je dĺžka a čas.
+Bez siete ostane priamka s upozornením. `MapLoader` na to dostal `onReady(map)`.
+
 **Profil trasy (T5-14, S5-5):** pod mapou trasy je voľba pešo / na bicykli / autom po diaľnici / autom po
 okreskách s dĺžkou a časom zvoleného profilu (varianty z T5-13 v `paths.json`; texty sa vyrobia pri builde).
 Čiara každého profilu je samostatný statický súbor `/geo/trasy/<slug>.<profil>.json` (pešo bez prípony, ako

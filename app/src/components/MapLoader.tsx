@@ -54,6 +54,8 @@ type Props = {
    * (texty hotové zo servera). Bez neho sa prepínač nezobrazí.
    */
   profiles?: ProfileSwitch;
+  /** Mapa je pripravená a vrstvy pridané (T5-23: plánovač si zaregistruje klik do mapy a prekresľuje trasu). */
+  onReady?: (map: MapAdapter) => void;
 };
 
 export type ProfileOption = { id: Profile; label: string; dataUrl: string; facts: string };
@@ -84,7 +86,7 @@ const SK_TEXTS: MapTexts = {
   legend: 'Legenda',
 };
 
-export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, label = 'Mapa', texts = SK_TEXTS, legend = [], toggles = [], profiles }: Props) {
+export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, label = 'Mapa', texts = SK_TEXTS, legend = [], toggles = [], profiles, onReady }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   /** vypnuté vrstvy (T5-18); kým sa nenačíta voľba z odkazu/prehliadača, je všetko zapnuté (rovnako ako HTML z buildu) */
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -211,6 +213,7 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
       // vypnuté vrstvy pred pridaním – mapa ich hneď nakreslí skryté (T5-18)
       hiddenRef.current.forEach((id) => map.setLayerVisible(id, false));
       resolved.forEach((l) => map.addLayer(l));
+      onReady?.(map);
       setStatus('ready');
       setAnnounce((map.kind === 'static' ? texts.readyStatic : texts.ready) ?? '');
     } catch (err) {

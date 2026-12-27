@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addStops,
+  insertStop,
   distanceKm,
   itineraryHref,
   itinerarySearch,
@@ -191,5 +192,21 @@ describe('zdieľanie upravenej trasy: vlastné body a profil (T5-25)', () => {
   it('otočenie smeru zachová vlastné body', () => {
     const slugs = ['devin', chata, 'bojnicky-zamok'];
     expect(parseItinerary(itinerarySearch(reverseStops(slugs), '', 'bike'), known).slugs).toEqual(['bojnicky-zamok', chata, 'devin']);
+  });
+});
+
+describe('insertStop (T5-23: pin z mapy za zvolenú zastávku)', () => {
+  it('vloží na začiatok, za n-tú zastávku aj na koniec', () => {
+    expect(insertStop(['a', 'b', 'c'], '@1:2', 0).slugs).toEqual(['@1:2', 'a', 'b', 'c']);
+    expect(insertStop(['a', 'b', 'c'], '@1:2', 1).slugs).toEqual(['a', '@1:2', 'b', 'c']);
+    expect(insertStop(['a', 'b', 'c'], '@1:2', 3).slugs).toEqual(['a', 'b', 'c', '@1:2']);
+  });
+
+  it('pozíciu mimo zoznamu orezá; duplicitu a plný itinerár nepridá', () => {
+    expect(insertStop(['a'], '@1:2', 99).slugs).toEqual(['a', '@1:2']);
+    expect(insertStop(['a'], '@1:2', -5).slugs).toEqual(['@1:2', 'a']);
+    expect(insertStop(['a', '@1:2'], '@1:2', 0)).toEqual({ slugs: ['a', '@1:2'], added: false });
+    const full = Array.from({ length: MAX_STOPS }, (_, i) => `s${i}`);
+    expect(insertStop(full, '@1:2', 0).added).toBe(false);
   });
 });

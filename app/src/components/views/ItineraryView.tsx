@@ -7,7 +7,7 @@ import ItineraryPlanner from '@/components/ItineraryPlanner';
 import JsonLd from '@/components/JsonLd';
 import LangSwitch from '@/components/LangSwitch';
 import Stripes from '@/components/Stripes';
-import { alternatesFor, itineraryTexts, pagePath, shareTexts, T, type Locale } from '@/lib/i18n';
+import { alternatesFor, itineraryTexts, pagePath, shareTexts, T, type Locale, mapTexts } from '@/lib/i18n';
 import { socialMetadata } from '@/lib/og';
 import { breadcrumbJsonLd, itineraryCrumbs } from '@/lib/breadcrumbs';
 import { getPaths, trailName } from '@/lib/paths';
@@ -53,6 +53,7 @@ export default function ItineraryView({ locale }: { locale: Locale }) {
           trails={trails}
           texts={itineraryTexts(locale)}
           share={shareTexts(locale)}
+          mapTexts={mapTexts(locale)}
         />
       </main>
     </>
