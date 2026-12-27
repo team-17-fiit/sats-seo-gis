@@ -39,7 +39,7 @@ export default tseslint.config(
   },
   {
     // Playwright: kód v page.evaluate()/addInitScript() beží v prehliadači (document, window, performance)
-    files: ['tests/**'],
+    files: ['tests/**', 'tests-regression/**'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 );

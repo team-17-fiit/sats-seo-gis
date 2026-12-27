@@ -143,9 +143,47 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Smoke test nasadeného webu (T5-11): CI testuje len záložnú mapu OpenFreeMap (bez NEXT_PUBLIC_BASEMAP).
+  # Tu sa na produkčnej adrese overí vlastná podkladová mapa – štýl, písma, ikony, basemap.pmtiles
+  # a sats.pmtiles –, že nejde žiadna požiadavka mimo našej domény a že v konzole nie sú chyby.
+  # Zlyhanie = červený workflow Deploy v GitHub Actions.
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Smoke test nasadeného webu
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: npm run test:deployed
+
+      - name: Report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-deployed-report
+          path: app/playwright-report-deployed
+          retention-days: 14

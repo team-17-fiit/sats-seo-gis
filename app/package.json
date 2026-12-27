@@ -14,6 +14,7 @@
     "test:seo": "node scripts/seo/check.mjs",
     "check:urls": "node scripts/seo/check.mjs",
     "test:e2e": "playwright test",
+    "test:deployed": "playwright test -c playwright.deployed.config.js",
     "test:smoke": "playwright test --grep @smoke",
     "test:a11y": "playwright test tests/a11y.spec.js",
     "test:budgets": "playwright test tests/budgets.spec.js",
