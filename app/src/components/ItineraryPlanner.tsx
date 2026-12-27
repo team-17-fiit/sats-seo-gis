@@ -7,13 +7,17 @@
 //     či posune nestratí, tlačidlá na okraji zoznamu sú aria-disabled (ostanú fokusovateľné)
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import MapLoader from '@/components/MapLoader';
 import ShareButton from '@/components/ShareButton';
-import type { itineraryTexts, shareTexts } from '@/lib/i18n';
+import type { itineraryTexts, mapTexts as mapTextsOf, shareTexts } from '@/lib/i18n';
 import {
-  addStops, DEFAULT_PROFILE, isPinToken, itinerarySearch, MAX_STOPS, moveStop, parseItinerary, parseProfile, pinFromToken, pinToken, PROFILES,
+  addStops, DEFAULT_PROFILE, insertStop, isPinToken, itinerarySearch, MAX_STOPS, moveStop, parseItinerary, parseProfile, pinFromToken, pinToken, PROFILES,
   removeStop, reverseStops, straightLineKm, type Profile,
 } from '@/lib/itinerary';
+import type { FeatureCollection, LineFeature, LngLat, MapAdapter, PointFeature } from '@/lib/map';
 import { formatCoords, loadPlaces, type MyPlace } from '@/lib/myPlaces';
+import { loadGraph, routeStops } from '@/lib/routing';
+import { formatDuration } from '@/lib/trailProfile';
 import { fill, plural } from '@/lib/plural';
 
 export type ItineraryPlace = { slug: string; name: string; category: string; lat: number; lon: number; href: string };
@@ -28,9 +32,29 @@ type Props = {
   trails: ItineraryTrail[];
   texts: ReturnType<typeof itineraryTexts>;
   share: ReturnType<typeof shareTexts>;
+  /** texty mapy (T5-23); bez nich sa mapa nezobrazí */
+  mapTexts?: ReturnType<typeof mapTextsOf>;
 };
 
-export default function ItineraryPlanner({ locale, title, places, trails, texts, share }: Props) {
+/** Trasa po cestách (T5-22) pre aktuálne zastávky a profil. */
+type RouteInfo = { state: 'idle' | 'loading' | 'ok' | 'error'; km?: number; minutes?: number; straight?: boolean };
+
+const ROUTE_LAYER = 'itinerary-route';
+const STOPS_LAYER = 'itinerary-stops';
+const DRAFT_LAYER = 'itinerary-draft';
+const ROUTE_COLOR = '#1f4d3a';
+const SLOVAKIA: LngLat = [19.7, 48.7];
+
+const lineOf = (coordinates: LngLat[]): FeatureCollection<LineFeature> => ({
+  type: 'FeatureCollection',
+  features: coordinates.length > 1 ? [{ type: 'Feature', properties: { id: 'route', name: '' }, geometry: { type: 'LineString', coordinates } }] : [],
+});
+const pointsOf = (points: { id: string; name: string; lon: number; lat: number; label?: string }[]): FeatureCollection<PointFeature> => ({
+  type: 'FeatureCollection',
+  features: points.map((p) => ({ type: 'Feature', properties: { id: p.id, name: p.name, label: p.label }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } })),
+});
+
+export default function ItineraryPlanner({ locale, title, places, trails, texts, share, mapTexts }: Props) {
   const bySlug = useMemo(() => new Map(places.map((p) => [p.slug, p])), [places]);
   const options = useMemo(() => [...places].sort((a, b) => a.name.localeCompare(b.name, locale)), [places, locale]);
   const [slugs, setSlugs] = useState<string[]>([]);
@@ -44,6 +68,16 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
   const root = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
   const frame = useRef<number | undefined>(undefined);
+  // T5-23: mapa – klik pridá pin, ktorý sa zaradí za zvolenú zastávku; trasa sa prepočíta po cestách
+  const mapRef = useRef<MapAdapter | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [draft, setDraft] = useState<{ lat: number; lon: number } | null>(null);
+  const [draftName, setDraftName] = useState('');
+  const [draftAt, setDraftAt] = useState('0');
+  const [route, setRoute] = useState<RouteInfo>({ state: 'idle' });
+  const slugsRef = useRef(slugs);
+  slugsRef.current = slugs;
+  const routeRun = useRef(0);
 
   const count = (n: number) => plural(locale, n, texts.places);
   const stopOf = (key: string): Stop | null => {
@@ -140,6 +174,30 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
     announce(fill(texts.profileChanged, { profile: texts.profiles[next] }));
   }
 
+  function onMapReady(map: MapAdapter) {
+    mapRef.current = map;
+    map.onMapClick(([lon, lat]) => {
+      setDraft({ lat, lon });
+      setDraftAt(String(slugsRef.current.length)); // predvolene na koniec
+    });
+    setMapReady(true);
+  }
+
+  function addPin() {
+    if (!draft) return;
+    const token = pinToken({ lat: draft.lat, lon: draft.lon, name: draftName.trim() });
+    const r = insertStop(slugs, token, Number(draftAt));
+    if (!r.added) {
+      announce(slugs.length >= MAX_STOPS ? fill(texts.full, { max: MAX_STOPS }) : fill(texts.already, { name: nameOf(token) }));
+      return;
+    }
+    setSlugs(r.slugs);
+    setDraft(null);
+    setDraftName('');
+    focusNext.current = `${token}:remove`;
+    announce(fill(texts.pinAdded, { name: nameOf(token), pos: r.slugs.indexOf(token) + 1, total: r.slugs.length }));
+  }
+
   function clear() {
     focusNext.current = 'heading';
     setSlugs([]);
@@ -149,6 +207,49 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
   const stops = slugs.flatMap((s) => stopOf(s) ?? []);
   const chosenPlace = myPlaces.find((p) => p.id === myPlace);
   const km = straightLineKm(stops);
+  const stopsKey = stops.map((p) => `${p.lon},${p.lat}`).join(';');
+
+  // T5-23: zastávky a rozpracovaný pin na mape
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    map.setLayerData(STOPS_LAYER, pointsOf(stops.map((p, i) => ({ id: p.key, name: p.name, label: `${i + 1}. ${p.name}`, lon: p.lon, lat: p.lat }))));
+    map.setLayerData(DRAFT_LAYER, pointsOf(draft ? [{ id: 'draft', name: texts.pinDraft, lon: draft.lon, lat: draft.lat }] : []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stopsKey zastupuje stops
+  }, [mapReady, stopsKey, draft, slugs]);
+
+  // T5-23: trasa po cestách cez graf zvoleného profilu (T5-21, T5-22) – po každej zmene zastávok či profilu
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const coords: LngLat[] = stops.map((p) => [p.lon, p.lat]);
+    const run = ++routeRun.current;
+    if (coords.length < 2) {
+      map.setLayerData(ROUTE_LAYER, lineOf([]));
+      setRoute({ state: 'idle' });
+      return;
+    }
+    setRoute({ state: 'loading' });
+    loadGraph(profile)
+      .then((graph) => {
+        if (run !== routeRun.current) return; // medzitým prišla novšia zmena
+        const r = routeStops(graph, coords);
+        map.setLayerData(ROUTE_LAYER, lineOf(r.line));
+        setRoute({ state: 'ok', km: Math.round(r.lengthM / 100) / 10, minutes: r.durationS / 60, straight: r.legs.some((l) => !l.onNetwork) });
+      })
+      .catch(() => {
+        if (run !== routeRun.current) return;
+        map.setLayerData(ROUTE_LAYER, lineOf(coords));
+        setRoute({ state: 'error' });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stopsKey zastupuje stops
+  }, [mapReady, stopsKey, profile]);
+
+  const insertOptions = [
+    { value: '0', label: texts.atStart },
+    ...stops.slice(0, -1).map((p, i) => ({ value: String(i + 1), label: fill(texts.after, { pos: i + 1, name: p.name }) })),
+    ...(stops.length ? [{ value: String(stops.length), label: texts.atEnd }] : []),
+  ];
 
   return (
     <div className="itinerary" ref={root}>
@@ -204,6 +305,41 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
         )}
       </section>
 
+      {mapTexts && (
+        <section className="itinerary-map" aria-label={texts.map}>
+          <MapLoader
+            label={texts.map}
+            center={SLOVAKIA}
+            zoom={6.5}
+            texts={{ ...mapTexts, myPlaces: undefined }}
+            layers={[
+              { id: ROUTE_LAYER, kind: 'line', color: ROUTE_COLOR, data: lineOf([]) },
+              { id: STOPS_LAYER, kind: 'points', color: ROUTE_COLOR, data: pointsOf([]) },
+              { id: DRAFT_LAYER, kind: 'points', color: '#ad1457', data: pointsOf([]) },
+            ]}
+            onReady={onMapReady}
+          />
+          <p className="note">{texts.mapHint}</p>
+          {draft && (
+            <div className="filters-row itinerary-pin" id="itinerary-pin">
+              <p className="itinerary-pin-title">{texts.pinDraft}: {formatCoords(draft)}</p>
+              <label>
+                {texts.pinName}
+                <input type="text" value={draftName} maxLength={60} onChange={(e) => setDraftName(e.target.value)} data-focus="pin-name" />
+              </label>
+              <label>
+                {texts.insertAt}
+                <select value={draftAt} onChange={(e) => setDraftAt(e.target.value)} data-focus="pin-at">
+                  {insertOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </label>
+              <button type="button" className="itinerary-btn" onClick={addPin}>{texts.addPin}</button>
+              <button type="button" className="itinerary-btn" onClick={() => setDraft(null)}>{texts.cancel}</button>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="itinerary-list" aria-labelledby="itinerary-heading">
         <h2 id="itinerary-heading" tabIndex={-1} data-focus="heading">{texts.heading}</h2>
         {/* role="status" musí byť v DOM od začiatku, inak čítačka obrazovky zmenu neohlási */}
@@ -216,6 +352,14 @@ export default function ItineraryPlanner({ locale, title, places, trails, texts,
               <p className="itinerary-summary">
                 {stops.length < 2 ? count(stops.length) : fill(texts.summaryKm, { count: count(stops.length), km })}
               </p>
+              {route.state !== 'idle' && (
+                <p className="itinerary-route" id="itinerary-route">
+                  {route.state === 'loading' && texts.routeLoading}
+                  {route.state === 'ok' && fill(texts.route, { km: (route.km ?? 0).toLocaleString(locale === 'en' ? 'en-GB' : 'sk-SK'), time: formatDuration(route.minutes ?? 0, locale === 'en' ? 'en' : 'sk') })}
+                  {route.state === 'ok' && route.straight && ` ${texts.routeStraight}`}
+                  {route.state === 'error' && texts.routeOffline}
+                </p>
+              )}
               {stops.length > 1 && (
                 <button type="button" className="itinerary-btn small" data-focus="reverse" aria-controls="itinerary-stops" onClick={reverse}>
                   <span aria-hidden="true">⇅ </span>{texts.reverse}

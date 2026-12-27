@@ -42,6 +42,11 @@ main{max-width:var(--page-width);margin:0 auto;padding:0 var(--space-3) var(--sp
 .map-legend-line{width:24px;height:4px;border-radius:2px;box-shadow:0 0 0 1.5px #fff}
 .map-legend-unesco{width:14px;height:14px;border-radius:50%;border:3px solid #ffb300}
 .map-legend-point{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}
+/* mapa plánovača (T5-23): formulár pinu pod mapou */
+.itinerary-map{margin:var(--space-4) 0}
+.itinerary-pin{flex-wrap:wrap;align-items:flex-end;margin-top:var(--space-2)}
+.itinerary-pin-title{width:100%;margin:0;font-weight:600}
+.itinerary-route{margin:var(--space-1) 0 0;font-weight:600}
 /* profil trasy (T5-14): rádiové tlačidlá v riadku, dĺžka a čas pod nimi */
 .map-profile{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);margin:var(--space-3) 0 0;padding:0;border:0}
 .map-profile legend{float:left;width:100%;padding:0;margin-bottom:var(--space-1);font-weight:600}

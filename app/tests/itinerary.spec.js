@@ -277,3 +277,25 @@ test('bez uložených miest sa výber Moje miesto nezobrazí (T5-25)', async ({ 
   await ready(page);
   await expect(page.getByLabel('Moje miesto')).toHaveCount(0);
 });
+
+// T5-23: pin z mapy sa zaradí za zvolenú zastávku a trasa sa prepočíta po cestách (graf T5-21, výpočet T5-22).
+test('pin z mapy za zvolenú zastávku, trasa po cestách', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true });
+  });
+  await page.goto('/itinerar/?i=devin,pezinok,trenciansky-hrad');
+  await page.getByRole('button', { name: /Zobraziť interaktívnu mapu/ }).click();
+  await expect(page.locator('#map[data-ready="true"]')).toBeAttached({ timeout: 15000 });
+  await expect(page.locator('#itinerary-route')).toContainText('Po cestách', { timeout: 60000 });
+  const box = await page.locator('#map').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.5);
+  const form = page.locator('#itinerary-pin');
+  await expect(form).toBeVisible();
+  await form.getByLabel('Názov (nepovinný)').fill('Pin test');
+  await form.getByLabel('Zaradiť').selectOption({ label: 'za 1. Devín a sútok Dunaja s Moravou' });
+  await form.getByRole('button', { name: 'Pridať zastávku' }).click();
+  await expect(page.locator('#itinerary-stops > li').nth(1)).toContainText('Pin test');
+  await expect(page).toHaveURL(/i=devin,(@|%40)[\d.]+(:|%3A)[\d.]+(:|%3A)Pin/);
+  await expect(page.locator('.itinerary-status')).toContainText('na 2. miesto z 4');
+  await expect(page.locator('#itinerary-route')).toContainText('Po cestách', { timeout: 60000 });
+});
