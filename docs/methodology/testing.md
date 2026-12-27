@@ -25,6 +25,7 @@
 | **Výkon (T3-14, K1–K4)** | Lighthouse CI (desktop + mobil), Playwright | skóre ≥ 80, LCP, CLS, TBT, FCP, veľkosť JS/HTML/celku, počet požiadaviek, 0 cudzích domén, CLS a JS po načítaní mapy | budgety v [performance-budgets.md](performance-budgets.md) | `app/lighthouse/`, `app/tests/budgets.spec.js` |
 | **Offline / service worker (T4-06, T4-07, K11)** | Vitest (napodobený SW) + Playwright (skutočný SW, `setOffline`) | registrácia a navigation preload, offline stránka bez siete (SK aj EN, bez chýb v konzole), návrat po obnovení pripojenia, 404 ostane 404, navštívené stránky a geometrie `/geo/*.json` bez siete (aj vstupná stránka, kde sa SW zaregistroval), stropy cache, kúsky `.pmtiles` (Range/206) zo siete a bez siete z cache, nový ETag zmaže staré kúsky (T4-08), písma a ikony mapy `/map/` cache-first so stropom (T4-02), cache-first `_next/static`, mazanie starých cache | 100 % pass | `app/scripts/build-sw.test.mjs`, `app/tests/offline.spec.js` |
 | **Záťaž API (T4-13, S4-5)** | k6 (Docker `grafana/k6`) | mix endpointov ako z webu (okolie, filtre, vyhľadávanie, detaily, 404/422); p95 < 300 ms celkovo aj pre každý endpoint, chybovosť < 1 %, checks > 99 %, žiadne vypadnuté požiadavky; kontrola kontroly (`P95_MS=1` musí zlyhať) | smoke v každom PR (`api-load`, režim file); load nad PostGIS + Docker image každú noc (`load-test.yml`) | `backend/load/api.js`, [k6-testing.md](../k6-testing.md) |
+| **Smoke test nasadeného webu (T5-11)** | Playwright proti produkčnej adrese (`playwright.deployed.config.js`) | úvodná stránka a stránka miesta (SK, EN): mapa MapLibre z vlastného štýlu `/map/style-{sk,en}.json`, písma, ikony, `basemap.pmtiles` a `sats.pmtiles`; **žiadna požiadavka mimo našej domény** (záložná OpenFreeMap = chyba), žiadna neúspešná požiadavka, žiadna chyba v konzole; kontrola kontroly (bez štýlu musí test vidieť OpenFreeMap) | po každom nasadení, job `smoke` vo workflow Deploy | `app/tests-deployed/basemap.spec.js` |
 
 ## Spustenie lokálne (v `app/`)
 
@@ -34,6 +35,7 @@ npm run test:unit      # Vitest (vrátane testov SEO auditu)
 npm run test:seo       # SEO + JSON-LD kontrola všetkých stránok
 npm run test:e2e       # Playwright (vrátane a11y a budgetov); npm run test:a11y / test:budgets samostatne
 npm run lhci           # Lighthouse CI desktop; npm run lhci:mobile = mobil
+npm run test:deployed  # smoke test nasadeného webu (SITE_URL=…, predvolene produkcia)
 ```
 
 Záťaž API (v koreni repa, stačí Docker): `make load-smoke` proti bežiacemu API, alebo celé nad PostGIS
