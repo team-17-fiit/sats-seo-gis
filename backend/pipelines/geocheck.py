@@ -1,5 +1,6 @@
 """Geodátové kontroly exportu pre web (T2-11): app/public/data/paths.json, pois.json, peaks.geojson.
 Pri trasách aj varianty podľa profilu – pešo, bicykel, auto po diaľnici, auto po okreskách (T5-13).
+Pri miestach aj zdroj a licencia miesta, fotky a príbehovej karty (T5-01).
 
 Dopĺňa SQL kontrakty v data/db/checks.sql (tie bežia nad DB). Tu sa kontroluje to, čo naozaj
 ide na web – bez DB, takže to beží aj v `backend-lint-unit` a pred zápisom v `export_static`.
@@ -231,6 +232,25 @@ def check_pois(pois: list[dict]) -> list[Issue]:
     return issues
 
 
+def check_credits(pois: list[dict]) -> list[Issue]:
+    """Zdroj a licencia každého miesta, jeho fotky a príbehovej karty (T5-01, licenčný register)."""
+    issues: list[Issue] = []
+    for p in pois:
+        slug = p.get("slug", "?")
+        if not p.get("source") or not p.get("licence"):
+            issues.append(
+                Issue("error", "poi_without_source_or_licence", slug, f"{p.get('source')}, {p.get('licence')}")
+            )
+        if p.get("image") and not p.get("image_licence"):
+            issues.append(Issue("error", "poi_image_without_licence", slug, p["image"]))
+        if p.get("image") and not p.get("image_author"):
+            issues.append(Issue("warn", "poi_image_without_author", slug, "Commons autora neuvádza v metadátach"))
+        story = p.get("story")
+        if story and not (story.get("sources") and story.get("licence") and story.get("author")):
+            issues.append(Issue("error", "story_without_source_author_or_licence", slug, "príbehová karta"))
+    return issues
+
+
 def check_peaks(geojson: dict) -> list[Issue]:
     issues: list[Issue] = []
     for f in geojson.get("features", []):
@@ -242,7 +262,7 @@ def check_peaks(geojson: dict) -> list[Issue]:
 
 
 def check_export(paths: list[dict], pois: list[dict], peaks: dict | None = None) -> list[Issue]:
-    issues = check_paths(paths) + check_pois(pois)
+    issues = check_paths(paths) + check_pois(pois) + check_credits(pois)
     if peaks is not None:
         issues += check_peaks(peaks)
     return issues

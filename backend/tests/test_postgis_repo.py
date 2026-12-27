@@ -43,6 +43,14 @@ def test_candidates_are_not_public(repo):
     assert "sastin-bazilika-sedembolestnej-panny-marie" not in slugs
 
 
+def test_place_with_a_name_without_letters_is_not_public(repo, db_url):
+    # vzorka OSM: pomník „1914-1918“ má Wikidata, takže skóre by stačilo – promote ho aj tak neschváli (T5-01)
+    with psycopg.connect(db_url) as conn:
+        status = conn.execute("SELECT status FROM canonical.poi WHERE name_sk = '1914-1918'").fetchone()
+    assert status == ("candidate",)
+    assert "1914-1918" not in {p.name_sk for p in repo.list_pois(None, 500)}
+
+
 # --- vyhľadávanie (T4-16): marts.mart_search, beží po refresh_marts ---
 
 

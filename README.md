@@ -104,6 +104,6 @@ Celý repozitár:
 | `data/` | databázová schéma, 7 trás (`data/seed/paths.json`) |
 | `docs/` | architektúra, ADR, metodiky, zápisnice |
 
-Viac: [architektúra](docs/architecture/ARCHITECTURE.md) · [Pravidlá zmien](CONTRIBUTING.md) · [Definition of Done](docs/methodology/definition-of-done.md)
+Viac: [architektúra](docs/architecture/ARCHITECTURE.md) · [Pravidlá zmien](CONTRIBUTING.md) · [Definition of Done](docs/methodology/definition-of-done.md) · [Dataset v0](docs/planning/dataset-v0.md) (zmrazená verzia dát, tag `data-v0`)
 
 Plné prostredie s databázou (Docker + PostGIS, import skutočných dát) je opísané v [architektúre](docs/architecture/ARCHITECTURE.md).

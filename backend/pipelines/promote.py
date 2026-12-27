@@ -3,6 +3,7 @@
     python -m pipelines.promote
 
 - OSM POI s menom a v rozsahu SR -> canonical.poi (status approved/candidate podľa quality score).
+  Miesto s menom bez písmena („01“, „1885“) ostane kandidátom bez ohľadu na skóre (T5-01).
   Ak je do 150 m kurátorská zastávka rovnakej kategórie, len sa k nej doplní osm_id/wikidata (dedup).
 - rurAllure DS1 -> canonical.poi so statusom 'candidate' (licencia čaká na overenie).
 - OSM trasy a rurAllure DS6 -> canonical.route.
@@ -18,7 +19,7 @@ import json
 
 from .common import connect, in_slovakia_bbox, slugify, source_ids
 from .network import PROFILES, SNAP_NEAR_M, route_between, snap_lengths, straight_seconds
-from .quality import PUBLISH_THRESHOLD, quality_score, tier_for
+from .quality import PUBLISH_THRESHOLD, is_name, quality_score, tier_for
 
 DEDUP_RADIUS_M = 150
 DETOUR_RADIUS_M = 2000
@@ -110,7 +111,7 @@ def promote_osm(cur) -> tuple[int, int, int]:
                 "licence_clear": licence_clear,
             }
         )
-        status = "approved" if score >= PUBLISH_THRESHOLD else "candidate"
+        status = "approved" if score >= PUBLISH_THRESHOLD and is_name(name) else "candidate"
         slug = _unique_slug(cur, slugify(name), key)
         cur.execute(
             """
@@ -121,7 +122,7 @@ def promote_osm(cur) -> tuple[int, int, int]:
                     ST_SetSRID(ST_MakePoint(%s, %s), 4326), %s, %s, now())
             ON CONFLICT (osm_id) WHERE osm_id IS NOT NULL DO UPDATE SET
               name_sk = EXCLUDED.name_sk, name_en = EXCLUDED.name_en, category = EXCLUDED.category,
-              quality_score = EXCLUDED.quality_score, wikidata_id = EXCLUDED.wikidata_id,
+              status = EXCLUDED.status, quality_score = EXCLUDED.quality_score, wikidata_id = EXCLUDED.wikidata_id,
               elevation_m = EXCLUDED.elevation_m, website = EXCLUDED.website,
               opening_hours = EXCLUDED.opening_hours, geom = EXCLUDED.geom,
               updated_at = now()

@@ -109,6 +109,26 @@ def test_poi_checks():
     assert _codes(issues, "error") == {"poi_outside_slovakia"}
 
 
+def test_place_photo_and_story_need_source_and_licence():
+    story = {"sources": [{"title": "Wikipédia", "url": "https://sk.wikipedia.org/"}], "licence": "CC BY-SA 4.0"}
+    ok = {"slug": "ok", "source": "team_curated", "licence": "CC-BY-4.0", "image": "https://x/a.jpg"}
+    ok |= {"image_author": "A", "image_licence": "CC BY 4.0", "story": story | {"author": "prispievatelia"}}
+    assert geocheck.check_credits([ok]) == []
+
+    bad = [
+        {"slug": "bez-zdroja", "source": None, "licence": "CC-BY-4.0"},
+        {"slug": "fotka", "source": "osm", "licence": "ODbL-1.0", "image": "https://x/a.jpg"},
+        {"slug": "karta", "source": "osm", "licence": "ODbL-1.0", "story": story},
+    ]
+    issues = geocheck.check_credits(bad)
+    assert _codes(issues, "error") == {
+        "poi_without_source_or_licence",
+        "poi_image_without_licence",
+        "story_without_source_author_or_licence",
+    }
+    assert _codes(issues, "warn") == {"poi_image_without_author"}
+
+
 def test_peak_must_be_point_in_slovakia():
     peaks = {"features": [{"properties": {"name": "X"}, "geometry": {"type": "Point", "coordinates": [49.1, 20.1]}}]}
     assert _codes(geocheck.check_peaks(peaks)) == {"peak_invalid_point"}
