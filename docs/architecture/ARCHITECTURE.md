@@ -117,6 +117,22 @@ Ostatné tabuľky (hranice krajov, GeoNames) sú pomocné. Celá schéma: `data/
    `make export` (`export_tiles --snapshot`) z nich zapíše aj **snapshot** do `data/snapshot/tiles/` (v gite):
    vrstvy `.geojsonl.gz` a `manifest.json` s dátumom, SHA256, počtom prvkov a licenciami. Licencia mimo
    ODbL / CC BY / CC0 / PD export zastaví (licenčný register, pravidlá 1–2). Rovnaké dáta dajú rovnaké súbory.
+   `export_graph` zapíše **graf ciest** pre prepočet trasy na webe (T5-21) do `app/public/data/graph/<profil>.json`,
+   jeden súbor na profil (2,7–4,1 MB, po gzipe 0,8–1,3 MB). Web nad ním nájde najlacnejšiu cestu sám, bez
+   routovacieho servera; rýchlosti a penalizácie sú tie isté ako v `network.py`.
+   - **Pásmo:** cesty do 2 km od čiar našich trás pešo a na bicykli, do 15 km autom. Trasy vedú cez väčšinu
+     Slovenska, takže 15 km pre všetky profily by bola takmer celá sieť krajiny (pešo 25 MB).
+   - **Čo v grafe nie je:** vjazdy a parkoviská (`service`), chodníky popri ulici (`footway`), schody a pešie zóny,
+     slepé odbočky kratšie ako 500 m a kúsky siete s menej ako 5 km ciest. Zastávku web napojí na najbližší úsek
+     priamkou, tak ako pipeline. Graf môže mať viac častí, ktoré pásmo nespája – medzi nimi cesta nie je.
+   - **Uzly a úseky:** body cesty, kde sa nedá odbočiť, sú zlúčené; z tvaru cesty ostali len body, bez ktorých by
+     sa čiara odchýlila o viac ako 30 m. Úsek je teda rovná čiara medzi dvoma uzlami, jeho dĺžka a čas sú skutočné.
+     Úseky sú obojsmerné (jednosmerky pipeline nerozlišuje).
+   - **Tvar súboru** (celé čísla zapísané ako rozdiely, aby bol súbor malý):
+     `nodes` = `[dx0, dy0, dx1, dy1, …]`, súradnice uzla sú súčet rozdielov po tento uzol a
+     `lon = origin[0] + x / scale`, `lat = origin[1] + y / scale`;
+     `edges` = `[da, db, m, s, p, …]`, kde `a` = predošlé `a` + `da`, `b = a + db`, `m` je dĺžka v metroch,
+     `s` čas v sekundách a cena úseku pre hľadanie cesty je `s + p`. Čítanie je v `export_graph.decode`.
 6. **Dlaždice** – `build_tiles` (`make tiles`) z nich cez tippecanoe vyrobí `data/processed/tiles/sats.pmtiles`
    s vrstvami `paths` a `pois`; atribúcia v dlaždiciach (© OpenStreetMap contributors pri ODbL prvkoch,
    SATS-SEO-GIS pri CC BY) sa zobrazí v pätičke mapy. tippecanoe nie je pre Windows, v Git Bash ho spusti cez WSL.
