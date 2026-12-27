@@ -3,7 +3,7 @@
 import { clusterPoints, resolveClusterOptions, type Cluster, type ScreenPoint } from './cluster';
 import {
   UNESCO_COLOR, type FeatureCollection, type LayerSpec, type LngLat, type MapAdapter, type MapOptions, type PointFeature,
-  type PointsLayerSpec, type Unsubscribe,
+  type LineFeature, type PointsLayerSpec, type Unsubscribe,
 } from './types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -38,6 +38,8 @@ export class StaticImageAdapter implements MapAdapter {
   private view: { center: LngLat; zoom: number } = { center: [19.7, 48.7], zoom: 6.5 };
   /** vrstvy bodov (každá vo vlastnej <g data-layer>), aby ich setLayerData vedel prekresliť (T5-15) */
   private pointLayers = new Map<string, { spec: PointsLayerSpec; g: SVGGElement }>();
+  /** vrstvy čiar (každá vo vlastnej <g data-layer>), aby ich setLayerData vedel prekresliť (T5-14) */
+  private lineLayers = new Map<string, { spec: Extract<LayerSpec, { kind: 'line' }>; g: SVGGElement }>();
   /** vypnuté vrstvy (T5-17) – vrstvy dlaždíc statický náhľad nekreslí, takže tie len zapamätá */
   private hidden = new Set<string>();
 
@@ -70,15 +72,13 @@ export class StaticImageAdapter implements MapAdapter {
     // vektorové dlaždice bez WebGL nekreslíme; URL dáta static adapter nesťahuje
     if (!this.svg || spec.kind === 'tiles' || typeof spec.data === 'string') return;
     if (spec.kind === 'line') {
-      for (const f of spec.data.features) {
-        const pts = f.geometry.coordinates.map((c) => project(c, this.bounds).join(',')).join(' ');
-        const line = document.createElementNS(SVG_NS, 'polyline');
-        line.setAttribute('points', pts);
-        line.setAttribute('fill', 'none');
-        line.setAttribute('stroke', spec.color);
-        line.setAttribute('stroke-width', '4');
-        this.svg.appendChild(line);
-      }
+      // čiary vo vlastnej <g>, aby ich setLayerData vedel prekresliť (T5-14: profil trasy) a setLayerVisible skryť
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('data-layer', spec.id);
+      if (this.hidden.has(spec.id)) g.setAttribute('display', 'none');
+      this.svg.appendChild(g);
+      this.lineLayers.set(spec.id, { spec, g });
+      this.drawLines(g, spec);
       return;
     }
     const g = document.createElementNS(SVG_NS, 'g');
@@ -89,10 +89,30 @@ export class StaticImageAdapter implements MapAdapter {
     this.drawPoints(g, spec);
   }
 
-  setLayerData(id: string, data: FeatureCollection<PointFeature>): void {
+  /** Čiary vrstvy ako polyline v jej <g>. */
+  private drawLines(g: SVGGElement, spec: Extract<LayerSpec, { kind: 'line' }>): void {
+    for (const f of spec.data.features) {
+      const pts = f.geometry.coordinates.map((c) => project(c, this.bounds).join(',')).join(' ');
+      const line = document.createElementNS(SVG_NS, 'polyline');
+      line.setAttribute('points', pts);
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', spec.color);
+      line.setAttribute('stroke-width', '4');
+      g.appendChild(line);
+    }
+  }
+
+  setLayerData(id: string, data: FeatureCollection<PointFeature> | FeatureCollection<LineFeature>): void {
+    const lines = this.lineLayers.get(id);
+    if (lines) {
+      lines.spec = { ...lines.spec, data: data as FeatureCollection<LineFeature> };
+      lines.g.replaceChildren();
+      this.drawLines(lines.g, lines.spec);
+      return;
+    }
     const layer = this.pointLayers.get(id);
     if (!layer) return;
-    layer.spec = { ...layer.spec, data };
+    layer.spec = { ...layer.spec, data: data as FeatureCollection<PointFeature> };
     layer.g.replaceChildren();
     this.drawPoints(layer.g, layer.spec);
   }
@@ -100,7 +120,7 @@ export class StaticImageAdapter implements MapAdapter {
   setLayerVisible(id: string, visible: boolean): void {
     if (visible) this.hidden.delete(id);
     else this.hidden.add(id);
-    const g = this.pointLayers.get(id)?.g;
+    const g = (this.pointLayers.get(id) ?? this.lineLayers.get(id))?.g;
     if (!g) return;
     if (visible) g.removeAttribute('display');
     else g.setAttribute('display', 'none');

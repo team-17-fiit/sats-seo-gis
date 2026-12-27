@@ -7,6 +7,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FeatureCollection, LayerSpec, LineFeature, LngLat, MapAdapter, MapUiTexts } from '@/lib/map';
 import { hiddenSearch, initialHidden, saveHidden } from '@/lib/layerToggle';
+import { profileFromSearch, profileSearch } from '@/lib/trailProfile';
+import type { Profile } from '@/lib/paths';
 import { hasSharedPlaces, loadPlaces } from '@/lib/myPlaces';
 import { fill } from '@/lib/plural';
 import type { MyPlacesTexts } from './MyPlaces';
@@ -47,7 +49,15 @@ type Props = {
    * MapAdapter.setLayerVisible (vrstva z `layers` alebo skupina miest z dlaždíc, poiGroupLayerId).
    */
   toggles?: LegendItem[];
+  /**
+   * Prepínač profilu trasy (T5-14): ktorá vrstva čiar sa prepína a možnosti s URL čiary, dĺžkou a časom
+   * (texty hotové zo servera). Bez neho sa prepínač nezobrazí.
+   */
+  profiles?: ProfileSwitch;
 };
+
+export type ProfileOption = { id: Profile; label: string; dataUrl: string; facts: string };
+export type ProfileSwitch = { layerId: string; title: string; note: string; options: ProfileOption[] };
 
 export type MapTexts = {
   load: string;
@@ -74,13 +84,20 @@ const SK_TEXTS: MapTexts = {
   legend: 'Legenda',
 };
 
-export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, label = 'Mapa', texts = SK_TEXTS, legend = [], toggles = [] }: Props) {
+export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, label = 'Mapa', texts = SK_TEXTS, legend = [], toggles = [], profiles }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   /** vypnuté vrstvy (T5-18); kým sa nenačíta voľba z odkazu/prehliadača, je všetko zapnuté (rovnako ako HTML z buildu) */
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const toggleIds = toggles.map((it) => it.id ?? it.label).join('|');
+  /** zvolený profil trasy (T5-14); HTML z buildu ukazuje pešo, voľba z odkazu sa načíta po hydratácii */
+  const [profile, setProfile] = useState<Profile>('foot');
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  /** už stiahnuté čiary profilov – druhé prepnutie na ten istý profil nič nesťahuje */
+  const profileData = useRef(new Map<Profile, LayerSpec>());
+  const profileIds = profiles?.options.map((o) => o.id).join('|') ?? '';
   const mapRef = useRef<MapAdapter | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
@@ -129,6 +146,40 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
     setHidden(initialHidden(window.location.search, toggleIds.split('|')));
   }, [toggleIds]);
 
+  useEffect(() => {
+    if (!profileIds) return;
+    setProfile(profileFromSearch(window.location.search, profileIds.split('|') as Profile[]));
+  }, [profileIds]);
+
+  /** Spec vrstvy čiary pre profil – z URL profilu (stiahne sa raz). */
+  async function profileLayer(id: Profile): Promise<LayerSpec | null> {
+    const option = profiles?.options.find((o) => o.id === id);
+    const base = layers.find((l) => l.id === profiles?.layerId);
+    if (!option || !base || base.kind !== 'line') return null;
+    const cached = profileData.current.get(id);
+    if (cached) return cached;
+    const spec = await resolveLayer({ ...base, dataUrl: option.dataUrl } as Parameters<typeof resolveLayer>[0]);
+    profileData.current.set(id, spec);
+    return spec;
+  }
+
+  async function changeProfile(id: Profile) {
+    setProfile(id);
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(window.history.state, '', pathname + profileSearch(id, search) + hash);
+    const option = profiles?.options.find((o) => o.id === id);
+    const map = mapRef.current;
+    if (!map || !profiles || !option) return;
+    try {
+      const spec = await profileLayer(id);
+      // medzitým mohol návštevník zvoliť iný profil – staršia odpoveď čiaru neprepíše
+      if (spec && spec.kind === 'line' && profileRef.current === id) map.setLayerData(profiles.layerId, spec.data);
+      setAnnounce(`${option.label}: ${option.facts}`);
+    } catch {
+      // bez siete (offline) ostane čiara doterajšieho profilu; dĺžka a čas sa ukážu aj tak
+    }
+  }
+
   function setVisible(id: string, visible: boolean) {
     const next = new Set(hiddenRef.current);
     if (visible) next.delete(id);
@@ -148,7 +199,12 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
     try {
       const { createMap } = await import('@/lib/map/createMap');
       // knižnica mapy a dáta vrstiev sa sťahujú súbežne
-      const [map, resolved] = await Promise.all([createMap(), Promise.all(layers.map(resolveLayer))]);
+      // T5-14: čiara trasy hneď pre profil z odkazu, nie najprv pešo
+      const withProfile = layers.map((l) => {
+        const option = profiles?.options.find((o) => o.id === profileRef.current);
+        return l.id === profiles?.layerId && option && 'dataUrl' in l ? { ...l, dataUrl: option.dataUrl } : l;
+      });
+      const [map, resolved] = await Promise.all([createMap(), Promise.all(withProfile.map(resolveLayer))]);
       mapRef.current = map;
       setKind(map.kind);
       await map.mount(boxRef.current, { center, zoom, label, ui: texts.ui });
@@ -261,6 +317,22 @@ export default function MapLoader({ layers, center = [19.7, 48.7], zoom = 6.5, l
             </li>
           ))}
         </ul>
+      )}
+      {/* T5-14: profil trasy – rádiové tlačidlá sú v HTML z buildu, dĺžka a čas sa menia aj bez načítanej mapy */}
+      {profiles && profiles.options.length > 1 && (
+        <fieldset className="map-profile" id="map-profile">
+          <legend>{profiles.title}</legend>
+          {profiles.options.map((o) => (
+            <label key={o.id}>
+              <input type="radio" name="trail-profile" value={o.id} checked={profile === o.id} onChange={() => changeProfile(o.id)} />
+              {o.label}
+            </label>
+          ))}
+          <p className="map-profile-facts" id="map-profile-facts">
+            {profiles.options.find((o) => o.id === profile)?.facts}
+          </p>
+          <p className="note">{profiles.note}</p>
+        </fieldset>
       )}
       {/* T5-18: prepínače vrstiev – checkboxy sú v HTML už pri builde, fungujú pred načítaním mapy aj po ňom */}
       {toggles.length > 0 && (

@@ -13,9 +13,10 @@ import { socialMetadata } from '@/lib/og';
 import { breadcrumbJsonLd, trailCrumbs } from '@/lib/breadcrumbs';
 import { itineraryHref } from '@/lib/itinerary';
 import {
-  difficultyLabel, getPath, localizeStops, stopsToGeoJSON, trailName, trailSummary, viewFor,
+  difficultyLabel, getPath, localizeStops, pathLineFile, stopsToGeoJSON, trailName, trailProfiles, trailSummary, viewFor,
   type TrailPath,
 } from '@/lib/paths';
+import { formatDuration, formatLength } from '@/lib/trailProfile';
 import { nearbyTexts } from '@/lib/pois';
 import { SITE_URL, TILES_URL, withBasePath } from '@/lib/site';
 import { poiGroupLayerId, SURROUNDINGS_MIN_ZOOM, surroundingsLayers } from '@/lib/map/surroundings';
@@ -100,7 +101,7 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
               // cudzie trasy nie (nie sú v legende)
               ...surroundingsLayers(TILES_URL, { paths: [], poisMinZoom: SURROUNDINGS_MIN_ZOOM }),
               // geometria sa stiahne až po kliknutí na mapu (nie je v HTML) – app/geo/trasy/[file]/route.ts
-              { id: 'path-line', kind: 'line', color: p.colour, dataUrl: withBasePath(`/geo/trasy/${p.slug}.json`) },
+              { id: 'path-line', kind: 'line', color: p.colour, dataUrl: withBasePath(`/geo/trasy/${pathLineFile(p.slug)}`) },
               { id: 'path-stops', kind: 'points', color: p.colour, data: stopsToGeoJSON(localizeStops(p, locale)), cluster: true },
             ]}
             // legenda (T3-10): čiara trasy, skupiny zastávok podľa kategórie (len tie, čo na trase sú), UNESCO
@@ -114,6 +115,21 @@ export default function TrailView({ locale, path }: { locale: Locale; path: Trai
               })),
               ...(p.stops.some((s) => s.unesco) ? [{ label: `⋆ ${t.unescoTitle}`, color: '#fff', unesco: true }] : []),
             ]}
+            // T5-14: pešo / bicykel / auto – čiara, dĺžka a čas podľa profilu (varianty z T5-13)
+            profiles={{
+              layerId: 'path-line',
+              title: t.trailProfile,
+              note: t.trailProfileNote,
+              options: trailProfiles(p).map((profile) => {
+                const v = p.variants![profile];
+                return {
+                  id: profile,
+                  label: t.trailProfiles[profile],
+                  dataUrl: withBasePath(`/geo/trasy/${pathLineFile(p.slug, profile)}`),
+                  facts: t.trailProfileFacts(formatLength(v.length_km, locale), formatDuration(v.duration_min, locale)),
+                };
+              }),
+            }}
             toggles={
               TILES_URL
                 ? LEGEND_GROUPS.map((g) => ({ id: poiGroupLayerId('sats', g.id), label: t.legendGroups[g.id], color: g.color, kind: 'point' as const }))

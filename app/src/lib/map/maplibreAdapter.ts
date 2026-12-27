@@ -11,7 +11,7 @@ import { poiGroupLayerId, tilesPathsFilter } from './surroundings';
 import { POI_GROUPS, poiGroupFilter } from './style';
 import {
   UNESCO_COLOR, type FeatureCollection, type LayerSpec, type LngLat, type MapAdapter, type MapOptions, type PointFeature,
-  type TilesLayerSpec, type Unsubscribe,
+  type LineFeature, type TilesLayerSpec, type Unsubscribe,
 } from './types';
 
 const IS_UNESCO: maplibregl.ExpressionSpecification = ['==', ['get', 'unesco'], true];
@@ -132,10 +132,10 @@ export class MapLibreAdapter implements MapAdapter {
     return () => this.mapClickHandlers.delete(cb);
   }
 
-  setLayerData(id: string, data: FeatureCollection<PointFeature>): void {
+  setLayerData(id: string, data: FeatureCollection<PointFeature> | FeatureCollection<LineFeature>): void {
     const waiting = this.pending.find((p) => p.id === id);
-    if (waiting && waiting.kind === 'points') {
-      waiting.data = data;
+    if (waiting && (waiting.kind === 'points' || waiting.kind === 'line')) {
+      waiting.data = data as never;
       return;
     }
     (this.map?.getSource(id) as GeoJSONSource | undefined)?.setData(data as never);

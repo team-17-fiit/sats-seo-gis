@@ -66,6 +66,13 @@ aktuálnu stránku s parametrom `m` pre každé miesto: `?m=šírka,dĺžka,náz
 Takýto odkaz načíta mapu, pridá miesta k uloženým (rovnaké vynechá, nad 25 nepridá a ohlási), nastaví výrez na
 ne a parameter z adresy odstráni (`history.replaceState`); canonical ostáva bez parametra.
 
+**Profil trasy (T5-14, S5-5):** pod mapou trasy je voľba pešo / na bicykli / autom po diaľnici / autom po
+okreskách s dĺžkou a časom zvoleného profilu (varianty z T5-13 v `paths.json`; texty sa vyrobia pri builde).
+Čiara každého profilu je samostatný statický súbor `/geo/trasy/<slug>.<profil>.json` (pešo bez prípony, ako
+doteraz) – mapa stiahne len zvolený a pri prepnutí vymení dáta vrstvy `path-line` cez `MapAdapter.setLayerData`
+(MapLibre aj statický náhľad). Voľba je v odkaze `?p=bike` (rovnaký parameter ako plánovač; pešo = bez
+parametra). Logika: `app/src/lib/trailProfile.ts`.
+
 **Zapínanie a vypínanie vrstiev (T5-17, T5-18, S5-7):** pod mapou sú checkboxy – na úvodnej mape vrcholy a skupiny
 miest („Zobraziť na mape“), na stránke trasy a miesta skupiny miest v okolí („Miesta v okolí“). Miesta z dlaždíc sa
 kreslia ako samostatná vrstva pre každú skupinu (`sats-pois-heritage`, `-towns`, `-nature`, `-other`; filter
